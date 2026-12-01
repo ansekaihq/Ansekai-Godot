@@ -1,0 +1,111 @@
+# The plugin on every platform, and on a tag like v1.0.0 a release with the addon that has all of them
+# The native SDK comes from the repository of Ansekai; while it is private the secret ANSEKAI_TOKEN reads it, a fine-grained token with Contents read
+
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Linux x86_64, os: ubuntu-24.04, platform: linux-x86_64, flags: "" }
+          - { name: Linux arm64, os: ubuntu-24.04-arm, platform: linux-arm64, flags: "" }
+          - { name: Windows x86_64, os: windows-2025, platform: windows-x86_64, flags: "-A x64" }
+          - { name: macOS, os: macos-15, platform: macos, flags: '-DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0' }
+          - { name: Android arm64, os: ubuntu-24.04, platform: android-arm64, flags: android }
+          - { name: iOS arm64, os: macos-15, platform: ios-arm64, flags: ios }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          repository: wyrexdev/Ansekai
+          path: ansekai
+          sparse-checkout: SDKs/native
+          token: ${{ secrets.ANSEKAI_TOKEN || github.token }}
+
+      - name: Build
+        shell: bash
+        run: |
+          flags='${{ matrix.flags }}'
+
+          # The NDK of the runner, its toolchain makes godot-cpp and the native SDK for Android
+          if [[ "$flags" == android ]]; then
+            flags="-DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_LATEST_HOME/build/cmake/android.toolchain.cmake -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=24"
+          fi
+
+          # Make finds the SDK of the iPhone only by its path, the name iphoneos means something to Xcode alone
+          # The processor names the library, godot-cpp leaves it empty for iOS and Godot looks for arm64
+          # iOS 13 is the first with std::filesystem, which the files of the native SDK use
+          if [[ "$flags" == ios ]]; then
+            flags="-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_SYSTEM_PROCESSOR=arm64 -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0 -DCMAKE_OSX_SYSROOT=$(xcrun --sdk iphoneos --show-sdk-path)"
+          fi
+
+          # Four files at a time, make without a number starts every file at once and the runner runs out of processes
+          for target in template_debug template_release; do
+            eval cmake -S . -B "build/$target" -DCMAKE_BUILD_TYPE=Release -DGODOTCPP_TARGET=$target "-DANSEKAI_NATIVE_DIR=$GITHUB_WORKSPACE/ansekai/SDKs/native" $flags
+            cmake --build "build/$target" --config Release --parallel 4
+          done
+
+          # An iOS app carries its libraries as frameworks, Godot takes an xcframework and signs it when it exports the game
+          if [[ "${{ matrix.platform }}" == ios-arm64 ]]; then
+            for library in demo/addons/ansekai/bin/libansekai.ios.*.dylib; do
+              xcodebuild -create-xcframework -library "$library" -output "${library%.dylib}.xcframework"
+              rm "$library"
+            done
+          fi
+
+          ls -la demo/addons/ansekai/bin
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: godot-${{ matrix.platform }}
+          path: demo/addons/ansekai/bin/
+          if-no-files-found: error
+
+  addon:
+    name: Addon, every platform
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # Only to put the addon in a release
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: godot-*
+          path: demo/addons/ansekai/bin
+          merge-multiple: true
+
+      # What a game copies in: the plugin with every library, its README and its license
+      - name: Pack
+        run: |
+          mkdir -p dist
+          cp README.md LICENSE demo/addons/ansekai/
+          version=${GITHUB_REF_NAME#v}
+          [[ "$GITHUB_REF_TYPE" == tag ]] || version=$(git rev-parse --short HEAD)
+          (cd demo && zip -qr "../dist/ansekai-godot-$version.zip" addons/ansekai)
+          ls -la dist demo/addons/ansekai/bin
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ansekai-godot-addon
+          path: dist/
+
+      - name: Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.zip --title "Ansekai for Godot ${GITHUB_REF_NAME#v}" --notes "Copy addons/ansekai into your project, see the README for the rest."
