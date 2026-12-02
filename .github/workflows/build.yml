@@ -51,8 +51,9 @@ jobs:
           fi
 
           # Four files at a time, make without a number starts every file at once and the runner runs out of processes
+          # The native SDK by a relative path, eval would eat the backslashes of a Windows one
           for target in template_debug template_release; do
-            eval cmake -S . -B "build/$target" -DCMAKE_BUILD_TYPE=Release -DGODOTCPP_TARGET=$target "-DANSEKAI_NATIVE_DIR=$GITHUB_WORKSPACE/native" $flags
+            eval cmake -S . -B "build/$target" -DCMAKE_BUILD_TYPE=Release -DGODOTCPP_TARGET=$target -DANSEKAI_NATIVE_DIR=native $flags
             cmake --build "build/$target" --config Release --parallel 4
           done
 
