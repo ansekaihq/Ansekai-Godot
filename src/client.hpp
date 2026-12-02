@@ -53,7 +53,7 @@ public:
     void set_threads(int64_t threads);
     int64_t get_threads() const;
 
-    // The version of the native SDK inside the plugin, like "0.1.0"
+    // The version of the native SDK inside the plugin, like "1.0.0"
     static godot::String version();
 
     // Auth, the session stays on the device
