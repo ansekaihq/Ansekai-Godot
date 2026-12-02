@@ -99,8 +99,6 @@ WASD moves, Space jumps, a click turns the mouse into the camera and Esc frees i
 
 Two windows on one machine share `user://`, so they would be the same guest. A window started with `--profile=2` keeps its session in a file of its own and is another player. In Godot, **Debug → Customize Run Instances**: turn on **Enable Multiple Instances**, set 2, and give the second one the launch arguments `-- --profile=2`.
 
-## Build
-
 ## Install
 
 Search for Ansekai in the **AssetLib** tab of the Godot editor and install it, or download `ansekai-godot-<version>.zip` from the [releases](https://github.com/ansekaihq/Ansekai-Godot/releases) and copy its `addons/ansekai` into your project. Turn the plugin on in **Project › Project Settings › Plugins** if Godot asks. It has the libraries of Windows, macOS, Linux (x86_64 and arm64), Android and iOS. A web export can't load it yet, a game in the browser uses the Web SDK.
@@ -116,12 +114,25 @@ brew install cmake ninja
 ./build-macos.sh
 ```
 
-That puts `libansekai.macos.template_debug.universal.dylib` and the release one in `demo/addons/ansekai/bin`. On Linux:
+That puts `libansekai.macos.template_debug.universal.dylib` and the release one in `demo/addons/ansekai/bin`. On Linux, with CMake, Ninja, a C++ compiler, Git and Python 3:
 
 ```sh
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build
+for target in template_debug template_release; do
+    cmake -S . -B build/$target -G Ninja -DCMAKE_BUILD_TYPE=Release -DGODOTCPP_TARGET=$target
+    cmake --build build/$target
+done
 ```
+
+On Windows, with Visual Studio 2022 or newer and its **Desktop development with C++**, which brings CMake, and with Git and Python 3, in PowerShell:
+
+```powershell
+foreach ($target in "template_debug", "template_release") {
+    cmake -S . -B build/$target -A x64 "-DGODOTCPP_TARGET=$target"
+    cmake --build build/$target --config Release
+}
+```
+
+That puts `libansekai.windows.template_debug.x86_64.dll` and the release one in `demo/addons/ansekai/bin`. Python generates the bindings of godot-cpp on every platform.
 
 A game copies `demo/addons/ansekai` into its own project. The library exports only the entry Godot calls, the Mbed TLS inside never meets the one of Godot.
 
