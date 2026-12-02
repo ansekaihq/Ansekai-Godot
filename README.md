@@ -103,7 +103,7 @@ Two windows on one machine share `user://`, so they would be the same guest. A w
 
 ## Install
 
-Download `ansekai-godot-<version>.zip` from the [releases](https://github.com/ansekaihq/Ansekai-Godot/releases), copy its `addons/ansekai` into your project and turn the plugin on in **Project › Project Settings › Plugins** if Godot asks. It has the libraries of Windows, macOS, Linux (x86_64 and arm64), Android and iOS. A web export can't load it yet, a game in the browser uses the Web SDK.
+Search for Ansekai in the **AssetLib** tab of the Godot editor and install it, or download `ansekai-godot-<version>.zip` from the [releases](https://github.com/ansekaihq/Ansekai-Godot/releases) and copy its `addons/ansekai` into your project. Turn the plugin on in **Project › Project Settings › Plugins** if Godot asks. It has the libraries of Windows, macOS, Linux (x86_64 and arm64), Android and iOS. A web export can't load it yet, a game in the browser uses the Web SDK.
 
 On macOS a downloaded library may be held back as unsigned the first time: run `xattr -dr com.apple.quarantine addons/ansekai` in the project once.
 

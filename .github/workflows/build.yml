@@ -89,13 +89,15 @@ jobs:
           merge-multiple: true
 
       # What a game copies in: the plugin with every library, its README and its license
+      # Under one folder like an archive of GitHub, the installer of the Asset Library takes that folder away and keeps addons/
       - name: Pack
         run: |
-          mkdir -p dist
           cp README.md LICENSE demo/addons/ansekai/
           version=${GITHUB_REF_NAME#v}
           [[ "$GITHUB_REF_TYPE" == tag ]] || version=$(git rev-parse --short HEAD)
-          (cd demo && zip -qr "../dist/ansekai-godot-$version.zip" addons/ansekai)
+          mkdir -p "dist/ansekai-godot-$version/addons"
+          cp -r demo/addons/ansekai "dist/ansekai-godot-$version/addons/"
+          (cd dist && zip -qr "ansekai-godot-$version.zip" "ansekai-godot-$version" && rm -r "ansekai-godot-$version")
           ls -la dist demo/addons/ansekai/bin
 
       - uses: actions/upload-artifact@v4
@@ -107,4 +109,4 @@ jobs:
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/*.zip --title "Ansekai for Godot ${GITHUB_REF_NAME#v}" --notes "Copy addons/ansekai into your project, see the README for the rest."
+        run: gh release create "$GITHUB_REF_NAME" dist/*.zip --title "Ansekai for Godot ${GITHUB_REF_NAME#v}" --notes "Copy addons/ansekai of the zip into your project, or install it from the Asset Library in Godot. See the README for the rest."
