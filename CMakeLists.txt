@@ -34,7 +34,7 @@ endif()
 if(ANSEKAI_NATIVE_DIR STREQUAL "")
     FetchContent_Declare(
         ansekai
-        GIT_REPOSITORY https://github.com/wyrexdev/Ansekai
+        GIT_REPOSITORY https://github.com/ansekaihq/Ansekai
         GIT_TAG ${ANSEKAI_REF}
         GIT_SHALLOW TRUE
         SOURCE_SUBDIR SDKs/native

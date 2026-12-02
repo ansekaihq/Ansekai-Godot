@@ -30,7 +30,7 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
-          repository: wyrexdev/Ansekai
+          repository: ansekaihq/Ansekai
           path: ansekai
           sparse-checkout: SDKs/native
           token: ${{ secrets.ANSEKAI_TOKEN || github.token }}
