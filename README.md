@@ -109,7 +109,7 @@ On macOS a downloaded library may be held back as unsigned the first time: run `
 
 ## Build
 
-The plugin is built with CMake, godot-cpp and the native SDK come by themselves: next to it when this repository sits in `SDKs/godot` of Ansekai, from `ANSEKAI_NATIVE_DIR` when that names another `SDKs/native`, or from GitHub. On a Mac with Xcode:
+The plugin is built with CMake, godot-cpp and the native SDK come by themselves: next to it when this repository sits in `SDKs/godot` of Ansekai, from `ANSEKAI_NATIVE_DIR` when that names a checkout of [Ansekai-Native](https://github.com/ansekaihq/Ansekai-Native), or from GitHub. On a Mac with Xcode:
 
 ```sh
 brew install cmake ninja

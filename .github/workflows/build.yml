@@ -1,5 +1,5 @@
 # The plugin on every platform, and on a tag like v1.0.0 a release with the addon that has all of them
-# The native SDK comes from the repository of Ansekai; while it is private the secret ANSEKAI_TOKEN reads it, a fine-grained token with Contents read
+# The native SDK comes from Ansekai-Native
 
 name: Build
 
@@ -30,10 +30,8 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
-          repository: ansekaihq/Ansekai
-          path: ansekai
-          sparse-checkout: SDKs/native
-          token: ${{ secrets.ANSEKAI_TOKEN || github.token }}
+          repository: ansekaihq/Ansekai-Native
+          path: native
 
       - name: Build
         shell: bash
@@ -54,7 +52,7 @@ jobs:
 
           # Four files at a time, make without a number starts every file at once and the runner runs out of processes
           for target in template_debug template_release; do
-            eval cmake -S . -B "build/$target" -DCMAKE_BUILD_TYPE=Release -DGODOTCPP_TARGET=$target "-DANSEKAI_NATIVE_DIR=$GITHUB_WORKSPACE/ansekai/SDKs/native" $flags
+            eval cmake -S . -B "build/$target" -DCMAKE_BUILD_TYPE=Release -DGODOTCPP_TARGET=$target "-DANSEKAI_NATIVE_DIR=$GITHUB_WORKSPACE/native" $flags
             cmake --build "build/$target" --config Release --parallel 4
           done
 

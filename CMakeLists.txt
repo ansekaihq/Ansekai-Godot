@@ -20,12 +20,12 @@ set(GODOTCPP_SYSTEM_HEADERS ON CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(godot_cpp)
 
 # The native SDK as a static part of this library, without its programs for tests
-# It lives in the repository of Ansekai: a checkout of this one inside Ansekai/SDKs finds it next door, ANSEKAI_NATIVE_DIR names another one,
-# and a checkout alone takes it from GitHub at ANSEKAI_REF
+# It lives in Ansekai-Native: a checkout of this one inside Ansekai/SDKs finds it next door, ANSEKAI_NATIVE_DIR names another one,
+# and a checkout alone takes it from GitHub at ANSEKAI_NATIVE_REF
 set(ANSEKAI_SHARED OFF CACHE BOOL "" FORCE)
 set(ANSEKAI_EXAMPLES OFF CACHE BOOL "" FORCE)
-set(ANSEKAI_NATIVE_DIR "" CACHE PATH "The SDKs/native folder of Ansekai")
-set(ANSEKAI_REF "main" CACHE STRING "The branch or tag of Ansekai to take the native SDK from")
+set(ANSEKAI_NATIVE_DIR "" CACHE PATH "A checkout of Ansekai-Native")
+set(ANSEKAI_NATIVE_REF "main" CACHE STRING "The branch or tag of Ansekai-Native to take the native SDK from")
 
 if(ANSEKAI_NATIVE_DIR STREQUAL "" AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../native/CMakeLists.txt")
     set(ANSEKAI_NATIVE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../native")
@@ -34,10 +34,9 @@ endif()
 if(ANSEKAI_NATIVE_DIR STREQUAL "")
     FetchContent_Declare(
         ansekai
-        GIT_REPOSITORY https://github.com/ansekaihq/Ansekai
-        GIT_TAG ${ANSEKAI_REF}
+        GIT_REPOSITORY https://github.com/ansekaihq/Ansekai-Native
+        GIT_TAG ${ANSEKAI_NATIVE_REF}
         GIT_SHALLOW TRUE
-        SOURCE_SUBDIR SDKs/native
     )
     FetchContent_MakeAvailable(ansekai)
 else()
