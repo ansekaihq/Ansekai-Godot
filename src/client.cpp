@@ -110,6 +110,7 @@ ansekai_client *AnsekaiClient::native()
     options.timeout_ms = static_cast<int>(timeout_ms_);
     options.ca_pem = pem.empty() ? nullptr : pem.c_str();
     options.insecure_tls = insecure_tls_ ? 1 : 0;
+    options.sdk = "godot"; // The owner of a game can turn Godot off on the SDK page, the server knows the plugin by this
     options.threads = static_cast<int>(threads_);
 
     client_ = ansekai_create(&options);
