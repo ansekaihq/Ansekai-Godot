@@ -6,7 +6,7 @@ A GDExtension for Godot 4.5 and newer. The native SDK is built into it, so a gam
 @onready var ansekai: AnsekaiClient = $Ansekai
 
 func _ready():
-	ansekai.url = "https://play.example.com"
+	ansekai.url = "https://ansekai.dev"
 	ansekai.game_key = "key from the SDK page of the panel"
 
 	var result = await ansekai.guest().done

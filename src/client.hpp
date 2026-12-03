@@ -14,7 +14,7 @@
 #include <set>
 
 // Ansekai for one game: a node that runs the callbacks of the SDK every frame, so signals and awaits come on the main thread
-//   ansekai.url = "https://play.example.com"
+//   ansekai.url = "https://ansekai.dev"
 //   ansekai.game_key = "key from the SDK page of the panel"
 //   var result = await ansekai.guest().done
 class AnsekaiClient : public godot::Node
