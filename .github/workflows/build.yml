@@ -26,9 +26,9 @@ jobs:
           - { name: Android arm64, os: ubuntu-24.04, platform: android-arm64, flags: android }
           - { name: iOS arm64, os: macos-15, platform: ios-arm64, flags: ios }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: ansekaihq/Ansekai-Native
           path: native
@@ -67,7 +67,7 @@ jobs:
 
           ls -la demo/addons/ansekai/bin
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: godot-${{ matrix.platform }}
           path: demo/addons/ansekai/bin/
@@ -80,9 +80,9 @@ jobs:
     permissions:
       contents: write # Only to put the addon in a release
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: godot-*
           path: demo/addons/ansekai/bin
@@ -100,7 +100,7 @@ jobs:
           (cd dist && zip -qr "ansekai-godot-$version.zip" "ansekai-godot-$version" && rm -r "ansekai-godot-$version")
           ls -la dist demo/addons/ansekai/bin
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ansekai-godot-addon
           path: dist/
