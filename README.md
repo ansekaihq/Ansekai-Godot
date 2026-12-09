@@ -28,6 +28,7 @@ A result is a Dictionary: `ok`, `error` (empty when it worked), `status`, `retry
 | Method | Does |
 | --- | --- |
 | `guest()`, `login(email, password)`, `register(email, password)`, `upgrade(email, password)`, `logout()`, `me()` | Auth, the signal `session_changed(reason, player, error)` tells every change, like a session the server ended |
+| `google(id_token)`, `upgrade_google(id_token)` | Google sign in with the ID token the game got from a Google sign in plugin of its platform. The game needs Google on and the client ID in the panel, `upgrade_google` gives a guest the account and keeps its id |
 | `player()` | The signed in player without asking the server, `null` when nobody is |
 | `request(method, params)` | Any method of a module: `data.get`, `realtime.set`, `plugins.call`, `cache.increment`, `storage.list` and every other one |
 | `subscribe(path)` | An `AnsekaiSubscription`, its signal `changed(path, value, deleted, revision)` gives what is there and every change, `stop()` ends it |

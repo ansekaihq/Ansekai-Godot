@@ -300,6 +300,22 @@ Ref<AnsekaiRequest> AnsekaiClient::upgrade(const String &email, const String &pa
     return request("auth.upgrade", account(email, password));
 }
 
+Ref<AnsekaiRequest> AnsekaiClient::google(const String &id_token)
+{
+    Dictionary params;
+    params["idToken"] = id_token;
+
+    return request("auth.google", params);
+}
+
+Ref<AnsekaiRequest> AnsekaiClient::upgrade_google(const String &id_token)
+{
+    Dictionary params;
+    params["idToken"] = id_token;
+
+    return request("auth.upgrade", params);
+}
+
 Ref<AnsekaiRequest> AnsekaiClient::logout()
 {
     return request("auth.logout", Dictionary());
@@ -518,6 +534,8 @@ void AnsekaiClient::_bind_methods()
     ClassDB::bind_method(D_METHOD("login", "email", "password"), &AnsekaiClient::login);
     ClassDB::bind_method(D_METHOD("guest"), &AnsekaiClient::guest);
     ClassDB::bind_method(D_METHOD("upgrade", "email", "password"), &AnsekaiClient::upgrade);
+    ClassDB::bind_method(D_METHOD("google", "id_token"), &AnsekaiClient::google);
+    ClassDB::bind_method(D_METHOD("upgrade_google", "id_token"), &AnsekaiClient::upgrade_google);
     ClassDB::bind_method(D_METHOD("logout"), &AnsekaiClient::logout);
     ClassDB::bind_method(D_METHOD("me"), &AnsekaiClient::me);
     ClassDB::bind_method(D_METHOD("player"), &AnsekaiClient::player);

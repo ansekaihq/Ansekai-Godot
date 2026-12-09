@@ -61,6 +61,8 @@ public:
     godot::Ref<AnsekaiRequest> login(const godot::String &email, const godot::String &password);
     godot::Ref<AnsekaiRequest> guest();
     godot::Ref<AnsekaiRequest> upgrade(const godot::String &email, const godot::String &password);
+    godot::Ref<AnsekaiRequest> google(const godot::String &id_token);         // The ID token the game got from Google on its platform
+    godot::Ref<AnsekaiRequest> upgrade_google(const godot::String &id_token); // The guest keeps its id
     godot::Ref<AnsekaiRequest> logout();
     godot::Ref<AnsekaiRequest> me();
     godot::Variant player();
