@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The README lists `get_content_language()` and `get_content_version()`.
+
 ## 1.2.0
 
 - Content: `load_content(language)` gets the texts and remote config the panel published, `text(key, params)` and `config(key, fallback)` read them. On Ansekai-Native 1.2.0.

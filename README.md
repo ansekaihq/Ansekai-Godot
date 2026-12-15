@@ -42,6 +42,7 @@ A result is a Dictionary: `ok`, `error` (empty when it worked), `status`, `retry
 | `load_content(language = "")` | Gets the texts and remote config of the Content page, in the language of the device by default. `ok` is false with `no_content` while the game published nothing |
 | `text(key, params = {}, fallback = "")`, `has_text(key)` | A text, `{name}` in it takes `params.name`. A missing key gives the fallback, or the key itself |
 | `config(key, fallback)` | A value of remote config, the fallback when it is missing or of another type |
+| `get_content_language()`, `get_content_version()` | What `load_content` got |
 
 ## Content
 
