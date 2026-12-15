@@ -33,7 +33,7 @@ public:
 
     // Start a call of the SDK with a request that hears its answer
     using Launch = std::function<uint64_t(ansekai_client *client, ansekai_callback done, void *user)>;
-    godot::Ref<AnsekaiRequest> begin(bool bytes, const Launch &launch);
+    godot::Ref<AnsekaiRequest> begin(bool bytes, const Launch &launch, bool content = false);
 
     void forget(AnsekaiSubscription *subscription);
 
@@ -88,6 +88,16 @@ public:
     godot::Ref<AnsekaiRequest> download_file(const godot::String &file_id, const godot::String &path);
     godot::Dictionary transfer_progress(const godot::Ref<AnsekaiRequest> &request);
 
+    // Texts and remote config the panel published, kept after load_content until the next one
+    //   await ansekai.load_content().done
+    //   label.text = ansekai.text("menu.play")
+    godot::Ref<AnsekaiRequest> load_content(const godot::String &language);                                    // Empty is the language of the device
+    godot::String content_text(const godot::String &key, const godot::Dictionary &params, const godot::String &fallback) const; // {name} takes params.name
+    bool has_text(const godot::String &key) const;
+    godot::Variant content_config(const godot::String &key, const godot::Variant &fallback) const; // The fallback when it is missing or of another type
+    godot::String get_content_language() const;
+    int64_t get_content_version() const;
+
     // Stop any call, it ends with "aborted"
     void cancel(const godot::Ref<AnsekaiRequest> &request);
 
@@ -100,6 +110,7 @@ private:
         AnsekaiClient *owner;
         godot::Ref<AnsekaiRequest> request;
         bool bytes;
+        bool content = false; // Its answer becomes the texts and config of the client
     };
 
     static void on_done(void *user, const ansekai_result *result);
@@ -116,6 +127,8 @@ private:
     bool insecure_tls_ = false;
     int64_t threads_ = 3; // Calls that can wait on the network at once
     bool failed_ = false; // The settings couldn't make a client, every call fails until they change
+
+    godot::Dictionary content_; // The version load_content got: version, language, texts and config
 
     std::set<Pending *> pending_;
     std::set<godot::Ref<AnsekaiRoom>> rooms_;

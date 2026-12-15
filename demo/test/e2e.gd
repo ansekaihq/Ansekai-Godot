@@ -50,6 +50,16 @@ func run(template: String) -> void:
 	if not heard.has(AnsekaiClient.ANSEKAI_SIGNED_IN):
 		return fail("session signal", heard)
 
+	# The tests published texts and config, tr_TR like a device gets tr
+	var content = await ansekai.load_content("tr_TR").done
+
+	if not content.ok or ansekai.get_content_language() != "tr" or ansekai.text("menu.play") != "Oyna":
+		return fail("content", content)
+
+	if ansekai.text("shop.buy", {"price": 50}) != "50 altına al" or ansekai.text("menu.quit", {}, "Quit") != "Quit" or ansekai.config("shop.gems", 0) != 120 \
+			or typeof(ansekai.config("match.seconds", 1.0)) != TYPE_FLOAT or ansekai.config("shop.gems", "text") != "text":
+		return fail("texts and config", content)
+
 	# A Vector3 goes to Player Data and comes back one, whole numbers come back as ints
 	await ansekai.request("data.set", {"key": "spot", "value": {"at": Vector3(1.5, 2, -3), "count": 3}}).done
 	var spot = await ansekai.request("data.get", {"key": "spot"}).done

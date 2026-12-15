@@ -39,6 +39,20 @@ A result is a Dictionary: `ok`, `error` (empty when it worked), `status`, `retry
 | `download(file_id, offset = 0, length = 0)`, `download_file(file_id, path)` | The bytes as a `PackedByteArray`, or straight to a path like `user://save.bin`. A broken download to a path goes on where it stopped |
 | `transfer_progress(request)` | `running`, `done` and `total` of an upload or a download |
 | `cancel(request)` | Stops a call, it ends with `aborted` |
+| `load_content(language = "")` | Gets the texts and remote config of the Content page, in the language of the device by default. `ok` is false with `no_content` while the game published nothing |
+| `text(key, params = {}, fallback = "")`, `has_text(key)` | A text, `{name}` in it takes `params.name`. A missing key gives the fallback, or the key itself |
+| `config(key, fallback)` | A value of remote config, the fallback when it is missing or of another type |
+
+## Content
+
+```gdscript
+await ansekai.load_content().done
+$Play.text = ansekai.text("menu.play")
+$Price.text = ansekai.text("shop.buy", {"price": 120})
+var gems: int = ansekai.config("shop.gems", 100)
+```
+
+The device keeps the last version in the session file: a start with nothing new is one small request, a start offline gets the kept one. A player gets its own language, then its base like `tr` for `tr_TR`, then the default one of the game, and a text missing in a language holds the default one. No player has to be signed in.
 
 ## Rooms
 

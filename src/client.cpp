@@ -2,6 +2,7 @@
 
 #include "wire.hpp"
 
+#include <godot_cpp/classes/os.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/core/class_db.hpp>
 
@@ -124,7 +125,7 @@ ansekai_client *AnsekaiClient::native()
     return client_;
 }
 
-Ref<AnsekaiRequest> AnsekaiClient::begin(bool bytes, const Launch &launch)
+Ref<AnsekaiRequest> AnsekaiClient::begin(bool bytes, const Launch &launch, bool content)
 {
     Ref<AnsekaiRequest> request;
 
@@ -138,7 +139,7 @@ Ref<AnsekaiRequest> AnsekaiClient::begin(bool bytes, const Launch &launch)
         return request;
     }
 
-    auto *pending = new Pending{this, request, bytes};
+    auto *pending = new Pending{this, request, bytes, content};
     uint64_t id = launch(client, on_done, pending);
 
     // The SDK never calls back for a call that didn't start
@@ -162,6 +163,16 @@ void AnsekaiClient::on_done(void *user, const ansekai_result *result)
     pending->owner->pending_.erase(pending);
 
     Dictionary answer = AnsekaiRequest::result_of(result, pending->bytes);
+
+    // The texts are there before an await of the game goes on
+    if (pending->content && answer["body"].get_type() == Variant::DICTIONARY && bool(answer["ok"]))
+    {
+        pending->owner->content_ = answer["body"];
+    }
+    else if (pending->content && String(answer["error"]) == "no_content")
+    {
+        pending->owner->content_ = Dictionary();
+    }
 
     delete pending;
     request->finish(answer);
@@ -398,6 +409,64 @@ Ref<AnsekaiRequest> AnsekaiClient::find_match(const String &template_name, const
     });
 }
 
+Ref<AnsekaiRequest> AnsekaiClient::load_content(const String &language)
+{
+    // The locale of the device is like tr_TR, the server reads that as tr-TR
+    std::string asked = text(language.is_empty() ? godot::OS::get_singleton()->get_locale() : language);
+
+    return begin(
+        false, [asked](ansekai_client *client, ansekai_callback done, void *user) { return ansekai_content(client, asked.c_str(), done, user); }, true);
+}
+
+String AnsekaiClient::content_text(const String &key, const Dictionary &params, const String &fallback) const
+{
+    Dictionary texts = content_.get("texts", Dictionary());
+    String result = texts.has(key) ? String(texts[key]) : fallback.is_empty() ? key : fallback;
+    godot::Array names = params.keys();
+
+    for (int64_t index = 0; index < names.size(); index++)
+    {
+        result = result.replace("{" + String(names[index]) + "}", String(params[names[index]]));
+    }
+
+    return result;
+}
+
+bool AnsekaiClient::has_text(const String &key) const
+{
+    return Dictionary(content_.get("texts", Dictionary())).has(key);
+}
+
+Variant AnsekaiClient::content_config(const String &key, const Variant &fallback) const
+{
+    Dictionary values = content_.get("config", Dictionary());
+
+    if (!values.has(key))
+    {
+        return fallback;
+    }
+
+    Variant value = values[key];
+
+    // JSON makes a whole float an int, a game that asks for a float gets one
+    if (fallback.get_type() == Variant::FLOAT && value.get_type() == Variant::INT)
+    {
+        return double(int64_t(value));
+    }
+
+    return fallback.get_type() == Variant::NIL || fallback.get_type() == value.get_type() ? value : fallback;
+}
+
+String AnsekaiClient::get_content_language() const
+{
+    return content_.get("language", String());
+}
+
+int64_t AnsekaiClient::get_content_version() const
+{
+    return content_.get("version", 0);
+}
+
 void AnsekaiClient::cancel_match()
 {
     if (client_)
@@ -544,6 +613,12 @@ void AnsekaiClient::_bind_methods()
     ClassDB::bind_method(D_METHOD("subscribe", "path"), &AnsekaiClient::subscribe);
     ClassDB::bind_method(D_METHOD("find_match", "template", "region"), &AnsekaiClient::find_match, DEFVAL(String()));
     ClassDB::bind_method(D_METHOD("cancel_match"), &AnsekaiClient::cancel_match);
+    ClassDB::bind_method(D_METHOD("load_content", "language"), &AnsekaiClient::load_content, DEFVAL(String()));
+    ClassDB::bind_method(D_METHOD("text", "key", "params", "fallback"), &AnsekaiClient::content_text, DEFVAL(Dictionary()), DEFVAL(String()));
+    ClassDB::bind_method(D_METHOD("has_text", "key"), &AnsekaiClient::has_text);
+    ClassDB::bind_method(D_METHOD("config", "key", "fallback"), &AnsekaiClient::content_config, DEFVAL(Variant()));
+    ClassDB::bind_method(D_METHOD("get_content_language"), &AnsekaiClient::get_content_language);
+    ClassDB::bind_method(D_METHOD("get_content_version"), &AnsekaiClient::get_content_version);
     ClassDB::bind_method(D_METHOD("join", "room_id", "binary"), &AnsekaiClient::join, DEFVAL(true));
     ClassDB::bind_method(D_METHOD("listen_assigned", "listen"), &AnsekaiClient::listen_assigned, DEFVAL(true));
     ClassDB::bind_method(D_METHOD("upload", "bytes", "options"), &AnsekaiClient::upload, DEFVAL(Dictionary()));
