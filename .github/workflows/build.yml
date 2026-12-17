@@ -10,6 +10,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Read only, a job that writes asks for it on its own
+permissions:
+  contents: read
+
 jobs:
   build:
     name: ${{ matrix.name }}
@@ -27,9 +31,12 @@ jobs:
           - { name: iOS arm64, os: macos-15, platform: ios-arm64, flags: ios }
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/checkout@v7
         with:
+          persist-credentials: false
           repository: ansekaihq/Ansekai-Native
           path: native
 
@@ -81,6 +88,8 @@ jobs:
       contents: write # Only to put the addon in a release
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/download-artifact@v8
         with:
