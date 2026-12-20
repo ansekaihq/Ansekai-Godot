@@ -112,9 +112,12 @@ Put an **AnsekaiSync** node under the body of a scene a player makes while the g
 | `step` and `skin` | Stairs as high as the step and a wall as close as the skin are no hit |
 | `only_mine` | Turned off on the copies of others, like the script that reads the keys or a camera |
 | `client` | The client whose rooms it goes to, the first `AnsekaiClient` of the game when empty |
+| `authority`, `key` | PLAYER for what a player makes, SERVER for a body of the level; Export Scene gives a body of the server its key |
 | `data`, `corrected` | JSON the copies get, and the signal of the moment the room put the body back |
 
-The autoload `AnsekaiSyncRooms`, which the plugin adds, makes the copies of others, also in a client that has no synced body of its own. A copy is made only from a scene of the game with an **AnsekaiSync** in it. Synced bodies need the binary format of rooms, the default of `join`. A body placed in the level would be made by every client for itself, so give the node to what a player makes; bodies every client shares and the server moves come next. `AnsekaiRoom` has the same as calls, `sync_spawn`, `sync_move`, `sync_sample`, `sync_despawn` and `sync_objects`, with the signals `sync_spawned`, `sync_despawned` and `sync_corrected`.
+A body placed in the level that every client shares, like a ball, a crate or a door, gets an **AnsekaiSync** with the `authority` **SERVER**. Export Scene gives it a `key` and sends it with the world as an object that moves: dynamic for a `RigidBody3D` that isn't frozen, kinematic otherwise, so the code of the room moves it like a door with `ansekai.room.world:object(key):moveTo`. In a room the server moves it with physics and every client draws it. A player whose body touches a dynamic one holds it for a while: the `RigidBody3D` moves with the physics of Godot at once on that client, the server checks those moves like any other, and a second after the last touch the server moves it again. `is_held()` says when this player holds it, `AnsekaiRoom` has the signal `sync_authority`.
+
+The autoload `AnsekaiSyncRooms`, which the plugin adds, makes the copies of others, also in a client that has no synced body of its own. A copy is made only from a scene of the game with an **AnsekaiSync** in it. Synced bodies need the binary format of rooms, the default of `join`. `AnsekaiRoom` has the same as calls, `sync_spawn`, `sync_move`, `sync_sample`, `sync_despawn` and `sync_objects`, with the signals `sync_spawned`, `sync_despawned` and `sync_corrected`.
 
 ## The demo: Cube Party
 

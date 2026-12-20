@@ -7,9 +7,19 @@ extends Node
 # clients make the same scene and move it smoothly. In a room whose template has a world the server checks every move against it: a way through a
 # wall, a place inside one, too much speed or a jump is taken back and the body is put where the server last accepted it
 # The shape the server checks with comes from the first CollisionShape3D of the body: a capsule, a cylinder, a sphere or a box
+# With the authority SERVER it is a body placed in the scene, like a ball or a door: Export Scene sends it with the world and the server moves it with
+# physics; a player that touches it holds it for a while and moves it with the physics of Godot, the server checks those moves too
+
+enum Authority { PLAYER, SERVER }
 
 ## Emitted on its own client when the room took a move back, after the body was put where the room says
 signal corrected
+
+## PLAYER: a body a player makes and moves, like its character. SERVER: a body of the scene the server moves, like a ball or a door
+@export var authority := Authority.PLAYER
+
+## The id of a body of the server, the same in every build: Export Scene gives one to a body that has none, a client finds its body by it
+@export var key := ""
 
 ## What other clients make for it, a scene of the game. Empty is the scene the body is the root of
 @export_file("*.tscn", "*.scn") var prefab := ""
@@ -43,14 +53,41 @@ var owner_id := ""
 
 var _room: AnsekaiRoom
 var _copy := false
+var _held := false        # A body of the server this player holds now, it moves it with its own physics
+var _was_frozen := false  # How a RigidBody3D of the server was before a room drew it
 var _spawning := false
 var _retry_at := 0
 var _last := Vector3.ZERO
 
 
+# The bodies of the server in the scene, by key: a room finds them here
+static var _placed := {}
+
+
 func _ready() -> void:
 	# After the scripts that move the body this frame
 	process_priority = 100
+
+
+func _enter_tree() -> void:
+	if authority == Authority.SERVER and key != "":
+		_placed[key] = self
+
+
+func _exit_tree_placed() -> void:
+	if authority == Authority.SERVER and _placed.get(key) == self:
+		_placed.erase(key)
+
+
+static func placed(name: String) -> AnsekaiSync:
+	var found = _placed.get(name)
+
+	return found if is_instance_valid(found) else null
+
+
+## True while this player holds a body of the server
+func is_held() -> bool:
+	return _held
 
 
 ## True on the client that moves it, false on a copy of another player
@@ -62,6 +99,21 @@ func _process(delta: float) -> void:
 	var body := get_parent() as Node3D
 
 	if body == null:
+		return
+
+	# Before a room has it the scene plays on its own; held, its moves go every frame; otherwise it is where the server says
+	if authority == Authority.SERVER:
+		if _room == null:
+			return
+
+		if _held:
+			var pose := _body_pose(body)
+			var velocity: Vector3 = (pose.origin - _last) / delta if delta > 0 else Vector3.ZERO
+
+			_room.sync_move(sync_object, pose.origin, pose.basis.get_rotation_quaternion(), velocity)
+			_last = pose.origin
+		else:
+			_draw(body)
 		return
 
 	if _copy:
@@ -163,14 +215,18 @@ func _options(body: Node3D) -> Dictionary:
 # Where the room puts it: a RigidBody3D is moved through the physics server, or it would move back
 func _correct(correction: Dictionary) -> void:
 	var body := get_parent() as Node3D
-	var at := Transform3D(Basis(correction.get("rotation", Quaternion.IDENTITY)).scaled(body.global_basis.get_scale()), correction.get("position", body.global_position))
+
+	# A body of the server is checked by its first shape, the body sits around it
+	_place(body, correction.get("position", body.global_position), correction.get("rotation", Quaternion.IDENTITY))
+
+	var at := body.global_transform
 
 	if body is RigidBody3D:
 		PhysicsServer3D.body_set_state(body.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, at)
 		body.linear_velocity = correction.get("velocity", Vector3.ZERO)
 
 	body.global_transform = at
-	_last = at.origin
+	_last = _body_pose(body).origin if authority == Authority.SERVER else at.origin
 	corrected.emit()
 
 
@@ -198,19 +254,82 @@ func _become_copy(room: AnsekaiRoom, object: int, spawned: Dictionary) -> void:
 		get_parent().freeze = true
 
 
+# The pose of the body the server knows: the first shape of a body of the server, the body sits around it
+func _shape_of(body: Node3D) -> Transform3D:
+	for child in body.get_children():
+		if child is CollisionShape3D:
+			return child.transform
+
+	return Transform3D.IDENTITY
+
+
+func _body_pose(body: Node3D) -> Transform3D:
+	var pose := body.global_transform * _shape_of(body)
+
+	return Transform3D(pose.basis.orthonormalized(), pose.origin)
+
+
+func _place(body: Node3D, position: Vector3, rotation: Quaternion) -> void:
+	var scale := body.global_basis.get_scale()
+
+	if authority == Authority.SERVER:
+		var shape := _shape_of(body)
+		var pose := Transform3D(Basis(rotation), position) * Transform3D(shape.basis.orthonormalized(), shape.origin).affine_inverse()
+
+		body.global_transform = Transform3D(pose.basis.orthonormalized().scaled(scale), pose.origin)
+	else:
+		body.global_transform = Transform3D(Basis(rotation).scaled(scale), position)
+
+
+# A room has a body of the server: it is drawn from the snapshots and its own physics wait, unless this player holds it
+func _bind_world(room: AnsekaiRoom, object: int) -> void:
+	_room = room
+	sync_object = object
+	_held = false
+
+	if get_parent() is RigidBody3D:
+		_was_frozen = get_parent().freeze
+		get_parent().freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+		get_parent().freeze = true
+
+
+# Who holds it now: this player moves it with the physics of Godot from where the room says, anyone else and it is drawn again
+func _authority_changed(mine: bool, held: Dictionary) -> void:
+	var body := get_parent() as Node3D
+
+	_held = mine
+	_place(body, held.get("position", Vector3.ZERO), held.get("rotation", Quaternion.IDENTITY))
+	_last = _body_pose(body).origin
+
+	if body is RigidBody3D:
+		body.freeze = not mine or _was_frozen
+
+		if mine and not _was_frozen:
+			body.linear_velocity = held.get("velocity", Vector3.ZERO)
+
+
 # A copy where its owner was a little while ago, blended between the snapshots around that moment
 func _draw(body: Node3D) -> void:
 	if _room.is_ended():
-		body.queue_free()
+		_room_ended()
 		return
 
 	var pose := _room.sync_sample(sync_object, _room.render_time(delay))
 
 	if not pose.is_empty():
-		body.global_transform = Transform3D(Basis(pose.rotation).scaled(body.global_basis.get_scale()), pose.position)
+		_place(body, pose.position, pose.rotation)
 
 
 func _room_ended() -> void:
+	if authority == Authority.SERVER:
+		if get_parent() is RigidBody3D:
+			get_parent().freeze = _was_frozen
+
+		_room = null
+		sync_object = 0
+		_held = false
+		return
+
 	if _copy:
 		get_parent().queue_free()
 		return
@@ -221,7 +340,9 @@ func _room_ended() -> void:
 
 
 func _exit_tree() -> void:
-	if _room == null or sync_object == 0:
+	_exit_tree_placed()
+
+	if _room == null or sync_object == 0 or authority == Authority.SERVER:
 		return
 
 	preload("res://addons/ansekai/sync/sync_rooms.gd").of(get_tree()).forget(_room, sync_object)

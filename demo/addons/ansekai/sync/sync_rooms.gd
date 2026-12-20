@@ -24,7 +24,7 @@ static func of(tree: SceneTree) -> Node:
 	return _made
 
 
-# For every watched room: {"objects": {number: AnsekaiSync or null}, "missing": {scene: true}}
+# For every watched room: {"objects": {number: AnsekaiSync or null}, "missing": {scene: true}, "client": the AnsekaiClient that joined it}
 var _watched := {}
 
 
@@ -32,7 +32,7 @@ func _process(_delta: float) -> void:
 	for client in get_tree().get_nodes_in_group("ansekai_clients"):
 		for room in client.rooms():
 			if not _watched.has(room):
-				_watch(room)
+				_watch(room, client)
 
 	for room in _watched.keys():
 		if room.is_ended():
@@ -49,17 +49,18 @@ func room_of(client: Node) -> AnsekaiRoom:
 	for index in range(rooms.size() - 1, -1, -1):
 		if rooms[index].is_joined():
 			if not _watched.has(rooms[index]):
-				_watch(rooms[index])
+				_watch(rooms[index], client)
 			return rooms[index]
 
 	return null
 
 
-func _watch(room: AnsekaiRoom) -> void:
-	_watched[room] = {"objects": {}, "missing": {}}
+func _watch(room: AnsekaiRoom, client: Node) -> void:
+	_watched[room] = {"objects": {}, "missing": {}, "client": client}
 	room.sync_spawned.connect(_make.bind(room))
 	room.sync_despawned.connect(_gone.bind(room))
 	room.sync_corrected.connect(_corrected.bind(room))
+	room.sync_authority.connect(_authority.bind(room))
 
 	# What the room told of before it was watched
 	for data in room.sync_objects().values():
@@ -93,6 +94,19 @@ func _make(data: Dictionary, room: AnsekaiRoom) -> void:
 	var object := int(data.get("object", 0))
 
 	if objects.has(object):
+		return
+
+	# A body of the server is in the scene already, its key finds it
+	if data.get("authority", "") == "server":
+		var placed := AnsekaiSync.placed(str(data.get("key", "")))
+
+		if placed == null and not _watched[room].missing.has(data.get("key")):
+			_watched[room].missing[data.get("key")] = true
+			push_warning("Ansekai: the world of the room has a body of key \"%s\" this scene has no AnsekaiSync of, export the scene again" % data.get("key"))
+		elif placed != null:
+			placed._bind_world(room, object)
+
+		objects[object] = placed
 		return
 
 	var path := str(data.get("prefab", ""))
@@ -144,6 +158,20 @@ func _gone(object: int, room: AnsekaiRoom) -> void:
 
 	if is_instance_valid(sync) and not sync.is_mine():
 		sync.get_parent().queue_free()
+
+
+# Who holds a body of the server now: the client of that player moves it, every other one draws it
+func _authority(held: Dictionary, room: AnsekaiRoom) -> void:
+	var sync = _watched[room].objects.get(int(held.get("object", 0)))
+
+	if not is_instance_valid(sync) or sync.authority != AnsekaiSync.Authority.SERVER:
+		return
+
+	var client: Node = _watched[room].client
+	var player = client.player() if is_instance_valid(client) else null
+	var mine: bool = held.get("owner") != null and player is Dictionary and held.get("owner") == player.get("id")
+
+	sync._authority_changed(mine, held)
 
 
 func _corrected(correction: Dictionary, room: AnsekaiRoom) -> void:

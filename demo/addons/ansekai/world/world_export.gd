@@ -3,15 +3,20 @@ extends RefCounted
 
 # The still collision of a scene as the file of a world, docs/worlds.md of Ansekai:
 # "AWLD", the format, the size of the JSON, the JSON, zeros up to 4 bytes, then the data
-# Every CollisionShape3D of a StaticBody3D goes in, one under a node of the group ansekai_ignore stays out. Godot is y up and right handed
+# Every CollisionShape3D of a StaticBody3D goes in, one under a node of the group ansekai_ignore stays out. A body with an AnsekaiSync of the
+# authority SERVER goes in as an object that moves, with its key: dynamic for a RigidBody3D that isn't frozen, kinematic otherwise. Godot is y up and right handed
 # like the server, so places go as they are; a scale is baked into the shape, the server never scales
 #   var world := AnsekaiWorldExport.export_scene(EditorInterface.get_edited_scene_root())
-#   world.bytes, world.bodies, world.triangles, world.skipped
+#   world.bytes, world.bodies, world.objects, world.triangles, world.skipped, world.keys_given
 
 const MAX_CONVEX_POINTS := 256
 const MAX_HEIGHTFIELD := 2049
 
 var _bodies := []
+var _objects := []
+var _keys := {}
+var _keys_given := 0
+var _moving = null # The object being added: {"key", "motion", "mass"}, null for a still body
 var _data := PackedByteArray()
 var _triangles := 0
 var _skipped := []
@@ -23,7 +28,12 @@ static func export_scene(root: Node, scene := "") -> Dictionary:
 	world._walk(root, root)
 
 	var source := {"engine": "godot", "version": Engine.get_version_info().string, "scene": scene if scene != "" else root.scene_file_path.get_file()}
-	var text := JSON.stringify({"bodies": world._bodies, "source": source}).to_utf8_buffer()
+	var document := {"bodies": world._bodies, "source": source}
+
+	if not world._objects.is_empty():
+		document.objects = world._objects
+
+	var text := JSON.stringify(document).to_utf8_buffer()
 	var file := PackedByteArray()
 
 	file.append_array("AWLD".to_ascii_buffer())
@@ -34,26 +44,57 @@ static func export_scene(root: Node, scene := "") -> Dictionary:
 	file.resize((file.size() + 3) / 4 * 4)
 	file.append_array(world._data)
 
-	return {"bytes": file, "bodies": world._bodies.size(), "triangles": world._triangles, "skipped": world._skipped}
+	return {"bytes": file, "bodies": world._bodies.size(), "objects": world._objects.size(), "triangles": world._triangles, "skipped": world._skipped,
+		"keys_given": world._keys_given}
 
 
 func _walk(node: Node, root: Node) -> void:
 	if node.is_in_group("ansekai_ignore") or node is AnsekaiSync:
 		return
 
-	if node is CollisionShape3D and node.get_parent() is StaticBody3D and node.shape != null and not node.disabled and not _synced(node.get_parent()):
+	# A body with an AnsekaiSync moves: one of the server goes in as an object, one of a player stays out
+	var sync := _sync_of(node)
+
+	if sync != null:
+		if sync.authority == AnsekaiSync.Authority.SERVER:
+			_add_object(node, sync, root)
+		return
+
+	if node is CollisionShape3D and node.get_parent() is StaticBody3D and node.shape != null and not node.disabled:
 		_add(String(node.get_parent().name), node, _placed(node, root))
 
 	for child in node.get_children():
 		_walk(child, root)
 
 
-# A body with an AnsekaiSync moves, it is no wall
-func _synced(body: Node) -> bool:
+func _sync_of(body: Node) -> AnsekaiSync:
 	for child in body.get_children():
 		if child is AnsekaiSync:
-			return true
-	return false
+			return child
+	return null
+
+
+# A body of the server is its first shape, a copy made in the editor has the key of the one it was copied from and gets another
+func _add_object(body: Node, sync: AnsekaiSync, root: Node) -> void:
+	var shape: CollisionShape3D = null
+
+	for child in body.get_children():
+		if child is CollisionShape3D and child.shape != null and not child.disabled:
+			shape = child
+			break
+
+	if shape == null:
+		_skipped.append("%s (an AnsekaiSync of the server with no CollisionShape3D)" % body.name)
+		return
+
+	if sync.key == "" or _keys.has(sync.key):
+		sync.key = "%08x%04x" % [randi(), randi() & 0xffff]
+		_keys_given += 1
+
+	_keys[sync.key] = true
+	_moving = {"key": sync.key, "motion": "dynamic" if body is RigidBody3D and not body.freeze else "kinematic", "mass": body.mass if body is RigidBody3D else 1.0}
+	_add(String(body.name), shape, _placed(shape, root))
+	_moving = null
 
 
 # The place of a node from the root of the scene: an exporter may run on a scene that isn't in a tree
@@ -87,8 +128,21 @@ func _vectors(points: PackedVector3Array, transform: Transform3D) -> Dictionary:
 
 func _body(name: String, at: Transform3D, shape: Dictionary) -> void:
 	var turn := at.basis.orthonormalized().get_rotation_quaternion()
+	var body := {"name": name, "position": [at.origin.x, at.origin.y, at.origin.z], "rotation": [turn.x, turn.y, turn.z, turn.w], "shape": shape}
 
-	_bodies.append({"name": name, "position": [at.origin.x, at.origin.y, at.origin.z], "rotation": [turn.x, turn.y, turn.z, turn.w], "shape": shape})
+	if _moving == null:
+		_bodies.append(body)
+		return
+
+	# A mesh or a heightmap can't move
+	if shape.type == "mesh" or shape.type == "heightfield":
+		_skipped.append("%s (a %s can't move, give it a box, sphere, capsule, cylinder or convex shape)" % [name, shape.type])
+		return
+
+	body.key = _moving.key
+	body.motion = _moving.motion
+	body.mass = _moving.mass
+	_objects.append(body)
 
 
 func _add(name: String, node: CollisionShape3D, at: Transform3D) -> void:

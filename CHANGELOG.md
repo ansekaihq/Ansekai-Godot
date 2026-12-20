@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Bodies of the server: `AnsekaiSync` has the `authority` SERVER for a body placed in the level, like a ball or a door, with a `key` Export Scene gives it. Export Scene sends it with the world as an object that moves, a room moves it with physics and every client draws it; a player that touches it holds it and moves it with the physics of Godot until the room takes it back. `AnsekaiRoom` has the signal `sync_authority`.
+
 ## 1.3.0
 
 - On Ansekai-Native 1.3.0, with its synced objects.

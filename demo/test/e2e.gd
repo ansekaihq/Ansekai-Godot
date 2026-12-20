@@ -1,8 +1,8 @@
 extends SceneTree
 
 # The plugin against a real server, the end to end tests of the backend run it:
-#   godot --headless --path SDKs/godot/demo --script res://test/e2e.gd -- <url> <game key> <template> [<game id> <deploy key> <template with a world>]
-# The template with a world has a floor at y 0 and a wall whose near face is at x 4.5
+#   godot --headless --path SDKs/godot/demo --script res://test/e2e.gd -- <url> <game key> <template> [<game id> <deploy key> <template with a world> <template with a ball>]
+# The template with a world has a floor at y 0 and a wall whose near face is at x 4.5, the one with a ball has a ball of key "ball" at x 0 on its floor
 # It prints "ok" and quits with 0, or prints the step that failed and quits with 1
 
 var ansekai: AnsekaiClient
@@ -159,10 +159,13 @@ func run(template: String, worlds: Array) -> void:
 
 	room.leave()
 
-	if worlds.size() == 3 and not await exported(worlds[0], worlds[1]):
+	if worlds.size() >= 3 and not await exported(worlds[0], worlds[1]):
 		return
 
-	if worlds.size() == 3 and not await synced(worlds[2]):
+	if worlds.size() >= 3 and not await synced(worlds[2]):
+		return
+
+	if worlds.size() >= 4 and not await held(worlds[3]):
 		return
 
 	print("ok")
@@ -187,12 +190,22 @@ func exported(game_id: String, deploy_key: String) -> bool:
 
 	scene.get_node("Hidden").add_to_group("ansekai_ignore")
 	scene.add_child(load("res://test/hero.tscn").instantiate())
+	scene.add_child(ball_scene("", Vector3(0, 0.5, 2)))
 
 	var world := AnsekaiWorldExport.export_scene(scene, "Arena")
+	var key: String = scene.get_node("Ball/AnsekaiSync").key
 	scene.free()
 
-	if world.bodies != 2:
-		fail("export", world)
+	# The hero of a player stays out, the ball of the server goes in as an object that moves and gets a key
+	if world.bodies != 2 or world.objects != 1 or world.keys_given != 1 or key.length() != 12:
+		fail("export", [world.bodies, world.objects, world.keys_given, key])
+		return false
+
+	var text: String = world.bytes.slice(12, 12 + world.bytes.decode_u32(8)).get_string_from_utf8()
+	var document = JSON.parse_string(text)
+
+	if document.objects[0].key != key or document.objects[0].motion != "dynamic" or document.objects[0].shape.type != "sphere":
+		fail("the object in the file", document.objects)
 		return false
 
 	var sent := await AnsekaiWorldUpload.send(root, ansekai.url, game_id, deploy_key, "Godot Arena", world.bytes)
@@ -301,6 +314,78 @@ func synced(template: String) -> bool:
 		fail("the copy goes with the hero", copies.call())
 		return false
 
+	return true
+
+
+# A ball of the server: a RigidBody3D with a sphere and an AnsekaiSync of the authority SERVER
+func ball_scene(key: String, at: Vector3) -> RigidBody3D:
+	var ball := RigidBody3D.new()
+	var shape := CollisionShape3D.new()
+	var sync := AnsekaiSync.new()
+
+	ball.name = "Ball"
+	ball.position = at
+	shape.shape = SphereShape3D.new()
+	shape.shape.radius = 0.5
+	sync.name = "AnsekaiSync"
+	sync.authority = AnsekaiSync.Authority.SERVER
+	sync.key = key
+	sync.client = ansekai
+	ball.add_child(shape)
+	ball.add_child(sync)
+	return ball
+
+
+# The ball of the scene is the ball of the room: a touch of the hero gives it to this player, a second after the last one the server has it again
+func held(template: String) -> bool:
+	var ball := ball_scene("ball", Vector3(0, 0.5, 0))
+	var sync: AnsekaiSync = ball.get_node("AnsekaiSync")
+
+	root.add_child(ball)
+
+	var made = await ansekai.request("rooms.create", {"template": template}).done
+
+	if not made.ok:
+		fail("a room with a ball", made)
+		return false
+
+	var room := ansekai.join(made.body.room.id)
+
+	if not await until(func(): return room.is_joined() and sync.sync_object != 0):
+		fail("the ball of the scene finds the ball of the room", [room.is_joined(), sync.sync_object])
+		return false
+
+	if not ball.freeze or sync.is_held():
+		fail("the room draws the ball", [ball.freeze, sync.is_held()])
+		return false
+
+	var hero: CharacterBody3D = load("res://test/hero.tscn").instantiate()
+
+	hero.get_node("AnsekaiSync").client = ansekai
+	hero.position = Vector3(-3, 0, 0)
+	root.add_child(hero)
+
+	if not await until(func(): return hero.get_node("AnsekaiSync").sync_object != 0):
+		fail("the hero in the room with a ball", hero.get_node("AnsekaiSync").sync_object)
+		return false
+
+	var start := Time.get_ticks_msec()
+
+	while not sync.is_held() and Time.get_ticks_msec() - start < 6000:
+		await walk(hero, 0.0, 4.0, 0.1)
+
+	if not sync.is_held() or ball.freeze:
+		fail("a touch gives this player the ball", [sync.is_held(), ball.freeze])
+		return false
+
+	await walk(hero, -4.0, 6.0, 1.0)
+
+	if not await until(func(): return not sync.is_held(), 5.0) or not ball.freeze:
+		fail("the server takes the ball back", [sync.is_held(), ball.freeze])
+		return false
+
+	hero.free()
+	room.leave()
 	return true
 
 

@@ -151,6 +151,14 @@ void AnsekaiRoom::on_event(void *user, const ansekai_room_event *event)
         room->emit_signal("sync_corrected", corrected);
         break;
     }
+    case ANSEKAI_ROOM_SYNC_AUTHORITY:
+    {
+        Dictionary held = data;
+
+        pose(held);
+        room->emit_signal("sync_authority", held);
+        break;
+    }
     default:
         break;
     }
@@ -391,4 +399,5 @@ void AnsekaiRoom::_bind_methods()
     ADD_SIGNAL(godot::MethodInfo("sync_spawned", godot::PropertyInfo(Variant::DICTIONARY, "object")));
     ADD_SIGNAL(godot::MethodInfo("sync_despawned", godot::PropertyInfo(Variant::INT, "object")));
     ADD_SIGNAL(godot::MethodInfo("sync_corrected", godot::PropertyInfo(Variant::DICTIONARY, "correction")));
+    ADD_SIGNAL(godot::MethodInfo("sync_authority", godot::PropertyInfo(Variant::DICTIONARY, "authority")));
 }

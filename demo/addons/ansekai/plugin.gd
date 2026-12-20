@@ -97,9 +97,13 @@ func _export() -> void:
 
 	var made := AnsekaiWorldExport.export_scene(scene)
 
-	if made.bodies == 0:
+	if made.bodies == 0 and made.objects == 0:
 		_say("This scene has no CollisionShape3D under a StaticBody3D.")
 		return
+
+	# New keys live in the scene, it keeps them once it is saved
+	if made.keys_given > 0:
+		EditorInterface.mark_scene_as_unsaved()
 
 	print("Ansekai: sending %d bodies of %s as %s" % [made.bodies, scene.name, world])
 
@@ -110,7 +114,10 @@ func _export() -> void:
 		return
 
 	var kept: Dictionary = answer.body.world
-	var text := "%s v%d: %d bodies, %d triangles." % [kept.name, answer.body.version, kept.bodies, kept.triangles]
+	var text := "%s v%d: %d bodies, %d that move, %d triangles." % [kept.name, answer.body.version, kept.bodies, made.objects, kept.triangles]
+
+	if made.keys_given > 0:
+		text += " %d bodies of the server got a key, save the scene." % made.keys_given
 
 	if not made.skipped.is_empty():
 		text += " Left out: " + ", ".join(made.skipped)
