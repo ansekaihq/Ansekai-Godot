@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.3.0
 
+- On Ansekai-Native 1.3.0, with its synced objects.
 - Worlds: the plugin has **Project › Tools › Ansekai: Export Scene...**, it sends every `CollisionShape3D` of a `StaticBody3D` in the edited scene, boxes, spheres, capsules, cylinders, convex and concave shapes and heightmaps, to Worlds of the game with a deploy key that writes, kept in the metadata of the editor. The group `ansekai_ignore` leaves a node out.
 - Sync: an `AnsekaiSync` node makes the body over it the same in every client of the room with no code, sends where it is every frame, makes the same scene for the bodies of others through the autoload `AnsekaiSyncRooms` and draws them a little behind the room, and puts its own body where the room says when the server took a move back. `AnsekaiRoom` has `sync_spawn`, `sync_move`, `sync_sample`, `sync_despawn`, `sync_objects`, `is_joined` and `is_ended`, with the signals `sync_spawned`, `sync_despawned` and `sync_corrected`; `AnsekaiClient` has `rooms()` and `room_joined`.
 
