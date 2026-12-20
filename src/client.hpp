@@ -12,6 +12,7 @@
 #include <functional>
 #include <map>
 #include <set>
+#include <vector>
 
 // Ansekai for one game: a node that runs the callbacks of the SDK every frame, so signals and awaits come on the main thread
 //   ansekai.url = "https://ansekai.dev"
@@ -79,6 +80,9 @@ public:
     godot::Ref<AnsekaiRequest> find_match(const godot::String &template_name, const godot::String &region);
     void cancel_match();
     godot::Ref<AnsekaiRoom> join(const godot::String &room_id, bool binary);
+
+    // The rooms it joined that haven't ended, the newest last
+    godot::Array rooms() const;
     void listen_assigned(bool listen);
 
     // Files, a path of the disk may be user:// or anything the game can write
@@ -131,6 +135,6 @@ private:
     godot::Dictionary content_; // The version load_content got: version, language, texts and config
 
     std::set<Pending *> pending_;
-    std::set<godot::Ref<AnsekaiRoom>> rooms_;
+    std::vector<godot::Ref<AnsekaiRoom>> rooms_;
     std::map<uint64_t, godot::Ref<AnsekaiSubscription>> subscriptions_;
 };

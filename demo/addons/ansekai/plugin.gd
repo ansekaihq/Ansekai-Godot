@@ -1,0 +1,123 @@
+@tool
+extends EditorPlugin
+
+# Project > Tools > Ansekai: Export Scene sends the still collision of the edited scene to Worlds of the game as a locked world, a new export is its next
+# version. The autoload AnsekaiSyncRooms makes the copies of the synced bodies of other players, also in a client that has none of its own
+# The deploy key is a secret: it stays in the metadata of the editor for this project, under .godot, and never in a file of the project
+
+const MENU := "Ansekai: Export Scene..."
+
+var _dialog: ConfirmationDialog
+var _fields := {}
+var _status: Label
+
+
+func _enter_tree() -> void:
+	add_autoload_singleton("AnsekaiSyncRooms", "res://addons/ansekai/sync/sync_rooms.gd")
+	add_tool_menu_item(MENU, _open)
+
+
+func _exit_tree() -> void:
+	remove_tool_menu_item(MENU)
+	remove_autoload_singleton("AnsekaiSyncRooms")
+
+	if _dialog != null:
+		_dialog.queue_free()
+
+
+func _setting(name: String, fallback := "") -> String:
+	return str(EditorInterface.get_editor_settings().get_project_metadata("ansekai", name, fallback))
+
+
+func _open() -> void:
+	var scene := EditorInterface.get_edited_scene_root()
+
+	if _dialog == null:
+		_make_dialog()
+
+	_fields.url.text = _setting("url")
+	_fields.game.text = _setting("game")
+	_fields.key.text = _setting("deploy_key")
+	_fields.world.text = _setting("world." + (scene.scene_file_path if scene else ""), scene.name if scene else "")
+	_status.text = "" if scene else "Open the scene to export first."
+	_dialog.popup_centered(Vector2i(520, 0))
+
+
+func _make_dialog() -> void:
+	_dialog = ConfirmationDialog.new()
+	_dialog.title = "Export to Ansekai"
+	_dialog.ok_button_text = "Export"
+	_dialog.confirmed.connect(_export)
+
+	var box := VBoxContainer.new()
+	var about := Label.new()
+
+	about.text = "The still collision of this scene goes to Worlds of the game. A world with this name gets the export as its next version, a template opens its rooms with it after its next publish."
+	about.autowrap_mode = TextServer.AUTOWRAP_WORD
+	box.add_child(about)
+
+	for field in [["url", "Server", "https://ansekai.dev"], ["game", "Game id", "From the address of the game in the panel"], ["key", "Deploy key", "One that writes, from Settings > Deploy keys"], ["world", "World", "Arena"]]:
+		var row := HBoxContainer.new()
+		var label := Label.new()
+		var edit := LineEdit.new()
+
+		label.text = field[1]
+		label.custom_minimum_size.x = 110
+		edit.placeholder_text = field[2]
+		edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		edit.secret = field[0] == "key"
+		row.add_child(label)
+		row.add_child(edit)
+		box.add_child(row)
+		_fields[field[0]] = edit
+
+	_status = Label.new()
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD
+	box.add_child(_status)
+	_dialog.add_child(box)
+	EditorInterface.get_base_control().add_child(_dialog)
+
+
+func _export() -> void:
+	var scene := EditorInterface.get_edited_scene_root()
+	var settings := EditorInterface.get_editor_settings()
+	var url: String = _fields.url.text.strip_edges()
+	var game: String = _fields.game.text.strip_edges()
+	var key: String = _fields.key.text.strip_edges()
+	var world: String = _fields.world.text.strip_edges()
+
+	if scene == null or url == "" or game == "" or key == "" or world == "":
+		_say("Fill in every field, with the scene to export open.")
+		return
+
+	settings.set_project_metadata("ansekai", "url", url)
+	settings.set_project_metadata("ansekai", "game", game)
+	settings.set_project_metadata("ansekai", "deploy_key", key)
+	settings.set_project_metadata("ansekai", "world." + scene.scene_file_path, world)
+
+	var made := AnsekaiWorldExport.export_scene(scene)
+
+	if made.bodies == 0:
+		_say("This scene has no CollisionShape3D under a StaticBody3D.")
+		return
+
+	print("Ansekai: sending %d bodies of %s as %s" % [made.bodies, scene.name, world])
+
+	var answer := await AnsekaiWorldUpload.send(EditorInterface.get_base_control(), url, game, key, world, made.bytes)
+
+	if not answer.ok:
+		_say("The deploy key isn't one of this game that writes." if answer.status == 401 else "It couldn't be sent: %s %s" % [answer.error, answer.get("message", "")])
+		return
+
+	var kept: Dictionary = answer.body.world
+	var text := "%s v%d: %d bodies, %d triangles." % [kept.name, answer.body.version, kept.bodies, kept.triangles]
+
+	if not made.skipped.is_empty():
+		text += " Left out: " + ", ".join(made.skipped)
+
+	_say(text, true)
+
+
+func _say(text: String, sent := false) -> void:
+	print("Ansekai: " + text)
+	EditorInterface.get_editor_toaster().push_toast(text, EditorToaster.SEVERITY_INFO if sent else EditorToaster.SEVERITY_WARNING)

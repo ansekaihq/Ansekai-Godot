@@ -46,6 +46,8 @@ AnsekaiClient::~AnsekaiClient()
 
 void AnsekaiClient::_ready()
 {
+    // AnsekaiSync finds the client of the game here
+    add_to_group("ansekai_clients");
     set_process(true);
 }
 
@@ -498,8 +500,24 @@ Ref<AnsekaiRoom> AnsekaiClient::join(const String &room_id, bool binary)
 
     // The client keeps every room it joined, the SDK may still call one back after it left
     room->attach(this, handle);
-    rooms_.insert(room);
+    rooms_.push_back(room);
+    emit_signal("room_joined", room);
     return room;
+}
+
+godot::Array AnsekaiClient::rooms() const
+{
+    godot::Array open;
+
+    for (const auto &room : rooms_)
+    {
+        if (!room->is_ended())
+        {
+            open.push_back(room);
+        }
+    }
+
+    return open;
 }
 
 void AnsekaiClient::listen_assigned(bool listen)
@@ -620,6 +638,7 @@ void AnsekaiClient::_bind_methods()
     ClassDB::bind_method(D_METHOD("get_content_language"), &AnsekaiClient::get_content_language);
     ClassDB::bind_method(D_METHOD("get_content_version"), &AnsekaiClient::get_content_version);
     ClassDB::bind_method(D_METHOD("join", "room_id", "binary"), &AnsekaiClient::join, DEFVAL(true));
+    ClassDB::bind_method(D_METHOD("rooms"), &AnsekaiClient::rooms);
     ClassDB::bind_method(D_METHOD("listen_assigned", "listen"), &AnsekaiClient::listen_assigned, DEFVAL(true));
     ClassDB::bind_method(D_METHOD("upload", "bytes", "options"), &AnsekaiClient::upload, DEFVAL(Dictionary()));
     ClassDB::bind_method(D_METHOD("upload_file", "path", "options"), &AnsekaiClient::upload_file, DEFVAL(Dictionary()));
@@ -630,6 +649,7 @@ void AnsekaiClient::_bind_methods()
 
     ADD_SIGNAL(godot::MethodInfo("session_changed", PropertyInfo(Variant::INT, "reason"), PropertyInfo(Variant::NIL, "player"), PropertyInfo(Variant::STRING, "error")));
     ADD_SIGNAL(godot::MethodInfo("assigned", PropertyInfo(Variant::DICTIONARY, "room")));
+    ADD_SIGNAL(godot::MethodInfo("room_joined", PropertyInfo(Variant::OBJECT, "room", godot::PROPERTY_HINT_RESOURCE_TYPE, "AnsekaiRoom")));
 
     BIND_CONSTANT(ANSEKAI_SIGNED_IN);
     BIND_CONSTANT(ANSEKAI_SIGNED_OUT);

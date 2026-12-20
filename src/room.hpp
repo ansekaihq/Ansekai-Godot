@@ -44,12 +44,36 @@ public:
     // websocket, webtransport, tcp or udp, empty for a room that is gone
     godot::String protocol() const;
 
+    // True from joined until the room ends or this player leaves it, and once it ended
+    bool is_joined() const;
+    bool is_ended() const;
+
+    // Synced objects, in the binary format of rooms only; places are on the axes of Godot, which are those of the server
+    //   var made = await room.sync_spawn({"prefab": "res://hero.tscn", "shape": "capsule", "center": Vector3(0, 0.9, 0)}).done
+    //   room.sync_move(made.body.object, hero.global_position, hero.global_basis.get_rotation_quaternion())
+    godot::Ref<AnsekaiRequest> sync_spawn(const godot::Dictionary &options);
+    godot::Ref<AnsekaiRequest> sync_despawn(int64_t object);
+
+    // Where one of its objects is now, every frame even when it stands still, false for an object that isn't its own
+    bool sync_move(int64_t object, const godot::Vector3 &position, const godot::Quaternion &rotation, const godot::Vector3 &velocity);
+
+    // Where an object of another player was at a time of the room: {"position", "rotation", "velocity"}, empty before its first snapshot
+    godot::Dictionary sync_sample(int64_t object, double time) const;
+
+    // The objects of other players the room told of and that are still there, by their number, each as sync_spawned gave it
+    godot::Dictionary sync_objects() const;
+
 protected:
     static void _bind_methods();
 
 private:
     ansekai_client *native() const;
 
+    void end();
+
     AnsekaiClient *owner_ = nullptr;
     uint64_t handle_ = 0;
+    bool joined_ = false;
+    bool ended_ = false;
+    godot::Dictionary others_;
 };

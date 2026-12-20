@@ -78,7 +78,9 @@ func _physics_process(delta):
 | `time()`, `render_time(delay = 0.1)`, `ping()` | The clock of the room, the moment others are drawn at, the round trip in seconds |
 | `protocol()` | `websocket`, `webtransport`, `tcp` or `udp` |
 | `leave()` | Leaves the room |
-| Signals | `joined`, `message`, `state_changed`, `closed`, `kicked`, `lost`, `failed` |
+| `is_joined()`, `is_ended()` | True from `joined` until the room ends or this player leaves it, and once it ended |
+| `sync_spawn(options)` and the other `sync_` calls | Synced bodies, see below |
+| Signals | `joined`, `message`, `state_changed`, `closed`, `kicked`, `lost`, `failed`, `sync_spawned`, `sync_despawned`, `sync_corrected` |
 
 Others move smoothly on a timeline drawn at the render time of the room, and a shot sent with that time is checked by the room against the same moment:
 
@@ -96,6 +98,23 @@ func _process(delta):
 		enemy_node.position = Vector3(now[0], now[1], now[2])
 		enemy_node.rotation.y = now[3]
 ```
+
+## Worlds and synced bodies
+
+A room can check where players go. Turn the plugin on in **Project › Project Settings › Plugins**, open a level and choose **Project › Tools › Ansekai: Export Scene...**: every `CollisionShape3D` of a `StaticBody3D` goes to **Worlds** of the game, boxes, spheres, capsules, cylinders, convex and concave shapes and heightmaps. It needs the id of the game and a deploy key of it that writes, from **Settings › Deploy keys** in the panel; the key stays in the metadata of the editor under `.godot`, never in a file of the project. A node in the group `ansekai_ignore` is left out with everything under it. The world is locked in the panel and the next export of the same name is its next version. Pick it in the **World** card of a room template and publish.
+
+Put an **AnsekaiSync** node under the body of a scene a player makes while the game runs, like its character, and that body is the same in every client of the room without a line of code. Once a client of the game joined a room, the node tells the room about the body and sends where it is every frame; the other clients make the same scene and move it smoothly a little behind the room. In a room with a world the server checks every move with the first `CollisionShape3D` of the body, a capsule, a cylinder, a sphere or a box: a way through a wall, a place inside one, too much speed or a jump is taken back, the body is put where the server last accepted it and the code of the room hears a `cheat` with how suspicious the player is.
+
+| AnsekaiSync | |
+| --- | --- |
+| `prefab` | The scene other clients make, the one the body is the root of when it is empty |
+| `max_speed` | Meters a second at most, 0 checks no speed |
+| `step` and `skin` | Stairs as high as the step and a wall as close as the skin are no hit |
+| `only_mine` | Turned off on the copies of others, like the script that reads the keys or a camera |
+| `client` | The client whose rooms it goes to, the first `AnsekaiClient` of the game when empty |
+| `data`, `corrected` | JSON the copies get, and the signal of the moment the room put the body back |
+
+The autoload `AnsekaiSyncRooms`, which the plugin adds, makes the copies of others, also in a client that has no synced body of its own. A copy is made only from a scene of the game with an **AnsekaiSync** in it. Synced bodies need the binary format of rooms, the default of `join`. A body placed in the level would be made by every client for itself, so give the node to what a player makes; bodies every client shares and the server moves come next. `AnsekaiRoom` has the same as calls, `sync_spawn`, `sync_move`, `sync_sample`, `sync_despawn` and `sync_objects`, with the signals `sync_spawned`, `sync_despawned` and `sync_corrected`.
 
 ## The demo: Cube Party
 

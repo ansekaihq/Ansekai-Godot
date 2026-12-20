@@ -1,0 +1,234 @@
+@icon("res://addons/ansekai/sync/ansekai_sync.svg")
+class_name AnsekaiSync
+extends Node
+
+# Put it under the body of a scene a player makes while the game runs, like its character or a thrown crate, and that body is the same in every
+# client of the room: no code. Once a client of the game joined a room it tells the room about the body and sends where it is every frame, the other
+# clients make the same scene and move it smoothly. In a room whose template has a world the server checks every move against it: a way through a
+# wall, a place inside one, too much speed or a jump is taken back and the body is put where the server last accepted it
+# The shape the server checks with comes from the first CollisionShape3D of the body: a capsule, a cylinder, a sphere or a box
+
+## Emitted on its own client when the room took a move back, after the body was put where the room says
+signal corrected
+
+## What other clients make for it, a scene of the game. Empty is the scene the body is the root of
+@export_file("*.tscn", "*.scn") var prefab := ""
+
+## Meters a second it may go at most, 0 checks no speed
+@export var max_speed := 0.0
+
+## Stairs as high as this are no wall
+@export var step := 0.3
+
+## Touching a wall this close is no hit
+@export var skin := 0.08
+
+## Seconds behind the room the copies of others are drawn, more is smoother on a bad network
+@export var delay := 0.1
+
+## Turned off on the copies other players see, like the script that reads the keys, a camera or an audio listener
+@export var only_mine: Array[NodePath] = []
+
+## The client whose rooms it goes to, empty is the first AnsekaiClient of the game
+@export var client: AnsekaiClient
+
+## JSON up to 1 KB the copies get, like a name or a color: set it before the body reaches the room, a copy has what its owner set
+var data = null
+
+## The number the room gave the body, 0 before it did
+var sync_object := 0
+
+## The id of the player that moves a copy, empty on its own client
+var owner_id := ""
+
+var _room: AnsekaiRoom
+var _copy := false
+var _spawning := false
+var _retry_at := 0
+var _last := Vector3.ZERO
+
+
+func _ready() -> void:
+	# After the scripts that move the body this frame
+	process_priority = 100
+
+
+## True on the client that moves it, false on a copy of another player
+func is_mine() -> bool:
+	return not _copy
+
+
+func _process(delta: float) -> void:
+	var body := get_parent() as Node3D
+
+	if body == null:
+		return
+
+	if _copy:
+		_draw(body)
+		return
+
+	var rooms := preload("res://addons/ansekai/sync/sync_rooms.gd").of(get_tree())
+
+	if not rooms.is_inside_tree():
+		return
+
+	var room: AnsekaiRoom = rooms.room_of(_client())
+
+	# The room ended or this player went to another one, the body goes there anew
+	if _room != null and _room != room:
+		_room_ended()
+
+	if room == null:
+		return
+
+	if sync_object == 0:
+		if not _spawning and Time.get_ticks_msec() >= _retry_at:
+			_spawning = true
+			rooms.spawn(self, room, _options(body))
+		return
+
+	# Every frame, even when it stands still: a correction lost on the way comes again only while moves come
+	var velocity := (body.global_position - _last) / delta if delta > 0 else Vector3.ZERO
+
+	_room.sync_move(sync_object, body.global_position, body.global_basis.get_rotation_quaternion(), velocity)
+	_last = body.global_position
+
+
+func _client() -> Node:
+	if client != null:
+		return client
+
+	return get_tree().get_first_node_in_group("ansekai_clients")
+
+
+func _spawned(room: AnsekaiRoom, made: Dictionary) -> void:
+	_spawning = false
+
+	if not made.ok:
+		push_warning("Ansekai: %s couldn't be synced: %s%s" % [get_parent().name, made.error, ", join the room with binary on" if made.error == "sync_needs_binary" else ""])
+		_retry_at = Time.get_ticks_msec() + 5000
+		return
+
+	_room = room
+	sync_object = int(made.body.object)
+	_last = (get_parent() as Node3D).global_position
+
+
+# What the room checks: the first shape of the body, scaled, its center from the place of the body as it is now
+func _options(body: Node3D) -> Dictionary:
+	var scale := body.global_basis.get_scale().abs()
+	var width := maxf(scale.x, scale.z)
+	var options := {
+		"prefab": prefab if prefab != "" else body.scene_file_path,
+		"max_speed": max_speed,
+		"step": step,
+		"skin": skin,
+		"position": body.global_position,
+		"rotation": body.global_basis.get_rotation_quaternion(),
+	}
+
+	if data != null:
+		options.data = data
+
+	for child in body.get_children():
+		if not child is CollisionShape3D or child.shape == null:
+			continue
+
+		var shape: Shape3D = child.shape
+
+		if shape is CapsuleShape3D or shape is CylinderShape3D:
+			# An upright capsule: its whole height in Godot, only the straight part for the room
+			var radius: float = shape.radius * width
+
+			options.shape = "capsule"
+			options.radius = radius
+			options.height = maxf(shape.height * scale.y - 2 * radius, 0)
+		elif shape is SphereShape3D:
+			options.shape = "sphere"
+			options.radius = shape.radius * maxf(width, scale.y)
+		elif shape is BoxShape3D:
+			options.shape = "box"
+			options.size = shape.size * scale
+		else:
+			continue
+
+		# The room adds the center without turning it, so it is the one of the body as it stands now
+		options.center = body.global_basis * child.position
+		break
+
+	return options
+
+
+# Where the room puts it: a RigidBody3D is moved through the physics server, or it would move back
+func _correct(correction: Dictionary) -> void:
+	var body := get_parent() as Node3D
+	var at := Transform3D(Basis(correction.get("rotation", Quaternion.IDENTITY)).scaled(body.global_basis.get_scale()), correction.get("position", body.global_position))
+
+	if body is RigidBody3D:
+		PhysicsServer3D.body_set_state(body.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, at)
+		body.linear_velocity = correction.get("velocity", Vector3.ZERO)
+
+	body.global_transform = at
+	_last = at.origin
+	corrected.emit()
+
+
+func _become_copy(room: AnsekaiRoom, object: int, spawned: Dictionary) -> void:
+	_copy = true
+	_room = room
+	sync_object = object
+	owner_id = str(spawned.get("owner", ""))
+	data = spawned.get("data")
+
+	for path in only_mine:
+		var node := get_parent().get_node_or_null(path)
+
+		if node == null:
+			continue
+
+		node.process_mode = Node.PROCESS_MODE_DISABLED
+
+		if node is Camera3D:
+			node.current = false
+
+	# Others move a copy, the physics of this client would pull it away
+	if get_parent() is RigidBody3D:
+		get_parent().freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+		get_parent().freeze = true
+
+
+# A copy where its owner was a little while ago, blended between the snapshots around that moment
+func _draw(body: Node3D) -> void:
+	if _room.is_ended():
+		body.queue_free()
+		return
+
+	var pose := _room.sync_sample(sync_object, _room.render_time(delay))
+
+	if not pose.is_empty():
+		body.global_transform = Transform3D(Basis(pose.rotation).scaled(body.global_basis.get_scale()), pose.position)
+
+
+func _room_ended() -> void:
+	if _copy:
+		get_parent().queue_free()
+		return
+
+	_room = null
+	sync_object = 0
+	_spawning = false
+
+
+func _exit_tree() -> void:
+	if _room == null or sync_object == 0:
+		return
+
+	preload("res://addons/ansekai/sync/sync_rooms.gd").of(get_tree()).forget(_room, sync_object)
+
+	if not _copy and not _room.is_ended():
+		_room.sync_despawn(sync_object)
+
+	if not _copy:
+		_room = null
+		sync_object = 0

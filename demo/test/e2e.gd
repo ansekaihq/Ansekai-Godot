@@ -1,7 +1,8 @@
 extends SceneTree
 
 # The plugin against a real server, the end to end tests of the backend run it:
-#   godot --headless --path SDKs/godot/demo --script res://test/e2e.gd -- <url> <game key> <template>
+#   godot --headless --path SDKs/godot/demo --script res://test/e2e.gd -- <url> <game key> <template> [<game id> <deploy key> <template with a world>]
+# The template with a world has a floor at y 0 and a wall whose near face is at x 4.5
 # It prints "ok" and quits with 0, or prints the step that failed and quits with 1
 
 var ansekai: AnsekaiClient
@@ -15,6 +16,8 @@ func fail(step: String, detail = "") -> void:
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 
+	# Frames of a game, the moves of synced bodies go once a frame
+	Engine.max_fps = 60
 	ansekai = AnsekaiClient.new()
 	ansekai.url = args[0]
 	ansekai.game_key = args[1]
@@ -25,10 +28,10 @@ func _initialize() -> void:
 	if AnsekaiClient.version().is_empty() or ansekai.threads != 2:
 		fail("settings", [AnsekaiClient.version(), ansekai.threads])
 		return
-	run(args[2])
+	run(args[2], args.slice(3))
 
 
-func run(template: String) -> void:
+func run(template: String, worlds: Array) -> void:
 	await process_frame
 
 	# Nobody signed in yet, me says so
@@ -155,5 +158,181 @@ func run(template: String) -> void:
 		return fail("a message to the room", reply)
 
 	room.leave()
+
+	if worlds.size() == 3 and not await exported(worlds[0], worlds[1]):
+		return
+
+	if worlds.size() == 3 and not await synced(worlds[2]):
+		return
+
 	print("ok")
 	quit(0)
+
+
+# A scene made here goes to Worlds: its still shapes and nothing that moves or is ignored
+func exported(game_id: String, deploy_key: String) -> bool:
+	var scene := Node3D.new()
+	var parts := [["Floor", Vector3(0, -0.5, 0), Vector3(60, 1, 60)], ["Wall", Vector3(5, 3, 0), Vector3(1, 6, 20)], ["Hidden", Vector3(0, 1, 9), Vector3(1, 1, 1)]]
+
+	for part in parts:
+		var body := StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+
+		body.name = part[0]
+		body.position = part[1]
+		shape.shape = BoxShape3D.new()
+		shape.shape.size = part[2]
+		body.add_child(shape)
+		scene.add_child(body)
+
+	scene.get_node("Hidden").add_to_group("ansekai_ignore")
+	scene.add_child(load("res://test/hero.tscn").instantiate())
+
+	var world := AnsekaiWorldExport.export_scene(scene, "Arena")
+	scene.free()
+
+	if world.bodies != 2:
+		fail("export", world)
+		return false
+
+	var sent := await AnsekaiWorldUpload.send(root, ansekai.url, game_id, deploy_key, "Godot Arena", world.bytes)
+
+	if not sent.ok or sent.body.version != 1 or sent.body.world.bodies != 2 or sent.body.world.engine != "godot":
+		fail("upload a world", sent)
+		return false
+
+	var refused := await AnsekaiWorldUpload.send(root, ansekai.url, game_id, "ansekai_dk_wrong", "Godot Arena", world.bytes)
+
+	if refused.ok or refused.status != 401:
+		fail("a wrong deploy key", refused)
+		return false
+
+	return true
+
+
+# Two players in a room with a world: one walks a hero, the other sees its copy; through the wall the room puts the hero back
+func synced(template: String) -> bool:
+	var other := AnsekaiClient.new()
+
+	other.url = ansekai.url
+	other.game_key = ansekai.game_key
+	other.storage_path = ""
+	root.add_child(other)
+
+	var guest = await other.guest().done
+	var made = await ansekai.request("rooms.create", {"template": template}).done
+
+	if not guest.ok or not made.ok:
+		fail("a room with a world", [guest, made])
+		return false
+
+	var mine := ansekai.join(made.body.room.id)
+	var theirs := other.join(made.body.room.id)
+
+	if not await until(func(): return mine.is_joined() and theirs.is_joined()):
+		fail("join a room with a world", [mine.is_joined(), theirs.is_joined()])
+		return false
+
+	# The calls: an object with its data reaches the other player
+	var spawned = await mine.sync_spawn({"prefab": "Crate", "data": {"color": "red"}, "shape": "box", "size": Vector3(1, 1, 1), "center": Vector3(0, 0.5, 0)}).done
+
+	if not spawned.ok or not await until(func(): return theirs.sync_objects().has(spawned.body.object)):
+		fail("sync_spawn", [spawned, theirs.sync_objects()])
+		return false
+
+	var crate: Dictionary = theirs.sync_objects()[spawned.body.object]
+
+	if crate.prefab != "Crate" or crate.data.color != "red" or typeof(crate.rotation) != TYPE_QUATERNION:
+		fail("what the other player heard", crate)
+		return false
+
+	await mine.sync_despawn(spawned.body.object).done
+
+	if not await until(func(): return not theirs.sync_objects().has(spawned.body.object)):
+		fail("sync_despawn", theirs.sync_objects())
+		return false
+
+	# The node: a hero of this player, its copy made by the other one from the same scene
+	var hero: CharacterBody3D = load("res://test/hero.tscn").instantiate()
+	var sync: AnsekaiSync = hero.get_node("AnsekaiSync")
+
+	sync.client = ansekai
+	sync.data = {"name": "Godot"}
+	root.add_child(hero)
+
+	var copies := func() -> Array:
+		return root.find_children("*", "CharacterBody3D", true, false).filter(func(node): return node != hero)
+
+	if not await until(func(): return sync.sync_object != 0 and copies.call().size() == 1):
+		fail("a copy of the hero", [sync.sync_object, copies.call()])
+		return false
+
+	var copy: Node3D = copies.call()[0]
+
+	if copy.get_node("AnsekaiSync").is_mine() or copy.get_node("AnsekaiSync").data.name != "Godot":
+		fail("the copy", copy.get_node("AnsekaiSync").data)
+		return false
+
+	# To the wall at 4.5 m/s, the copy follows a little behind
+	if not await walk(hero, 4.0, 4.5, 1.5) or not await walk(hero, 4.0, 0, 0.6):
+		fail("a fair walk", hero.global_position)
+		return false
+
+	if absf(copy.global_position.x - 4.0) > 0.05:
+		fail("the copy follows", copy.global_position)
+		return false
+
+	# Through the wall: slow enough, but its way crosses the wall
+	var put_back := [false]
+	sync.corrected.connect(func(): put_back[0] = true)
+	await walk(hero, 7.0, 6.0, 2.0)
+
+	if not put_back[0]:
+		await walk(hero, hero.global_position.x, 0, 5.0)
+
+	if not put_back[0] or hero.global_position.x >= 4.5:
+		fail("the room puts the hero back", hero.global_position)
+		return false
+
+	# The hero goes, so does its copy
+	hero.free()
+
+	if not await until(func(): return copies.call().is_empty()):
+		fail("the copy goes with the hero", copies.call())
+		return false
+
+	return true
+
+
+# Move the hero toward x at a speed for some seconds of real time, or until the room put it back
+func walk(hero: Node3D, to: float, speed: float, seconds: float) -> bool:
+	var sync: AnsekaiSync = hero.get_node("AnsekaiSync")
+	var put_back := [false]
+	var heard := func(): put_back[0] = true
+	var start := Time.get_ticks_msec()
+	var last := start
+
+	sync.corrected.connect(heard)
+
+	while Time.get_ticks_msec() - start < seconds * 1000 and not put_back[0]:
+		await process_frame
+
+		var now := Time.get_ticks_msec()
+		var step := speed * (now - last) / 1000.0
+
+		last = now
+		hero.global_position.x = to if absf(to - hero.global_position.x) <= step else hero.global_position.x + signf(to - hero.global_position.x) * step
+
+	sync.corrected.disconnect(heard)
+	return true
+
+
+func until(condition: Callable, seconds := 20.0) -> bool:
+	var start := Time.get_ticks_msec()
+
+	while not condition.call():
+		if Time.get_ticks_msec() - start > seconds * 1000:
+			return false
+		await process_frame
+
+	return true
