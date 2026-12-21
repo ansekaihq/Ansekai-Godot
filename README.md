@@ -121,21 +121,20 @@ The autoload `AnsekaiSyncRooms`, which the plugin adds, makes the copies of othe
 
 ## The demo: Cube Party
 
-`demo` is a small game for many players: every player is a cube in one arena, the room drops glowing gems and the first cube on one gets the point. Others move smoothly on a timeline, names float over the cubes, a board shows who leads.
+`demo` is a small game for many players: every player is a cube in one arena, the room drops glowing gems and the first cube on one gets the point. The cubes are synced bodies, the room checks every move against the walls of the arena, and a ball in the middle is moved by the room and pushed by the cubes.
 
 | File | What it shows |
 | --- | --- |
-| `main.gd` | Signing in as a guest, finding an arena with room with `rooms.list` or opening one with `rooms.create`, `join`, the state of the room on timelines, moves with `input` twenty times a second, picks as messages |
-| `cubes.kumi.json`, `cubes.luau` | The room template drawn in Kumi: moves checked against the speed of a cube, gems the room places, the first cube on a gem gets it, and the gems of a player in Player Data |
+| `main.tscn` | The arena as still bodies Export Scene sends, and a ball with an **AnsekaiSync** of the authority Server |
+| `cube.tscn`, `cube.gd` | The cube of a player: a `CharacterBody3D` with an **AnsekaiSync**, the copies of other players come from the same scene |
+| `main.gd` | Signing in as a guest, finding an arena with room with `rooms.list` or opening one with `rooms.create`, `join`, walking with `move_and_slide`, the gems and scores from the state of the room |
+| `cubes.kumi.json`, `cubes.luau` | The room template drawn in Kumi: gems the room places, the first cube on a gem gets it by where the room accepted the cube with **Synced position**, and the gems of a player in Player Data |
 
 1. In the panel, turn on **Guest** in **Auth** of the game.
-2. In **Rooms**, create a template called `cubes`, paste `cubes.luau` and switch the editor to **Kumi**, it draws the graph. Set the tick rate to 16, turn on **Players can open rooms** and **Close when it stays empty**, then publish it.
-3. Optionally add `gems` as a **Server** key in **Player Data**, so only the room counts gems.
-4. Build the plugin, open `demo` in Godot, select the Main node and put the game key of your game in it, then run. Open it twice, or on two machines, and both cubes are in the same arena.
-
-WASD moves, Space jumps, a click turns the mouse into the camera and Esc frees it.
-
-Two windows on one machine share `user://`, so they would be the same guest. A window started with `--profile=2` keeps its session in a file of its own and is another player. In Godot, **Debug → Customize Run Instances**: turn on **Enable Multiple Instances**, set 2, and give the second one the launch arguments `-- --profile=2`.
+2. In **Rooms**, create a template called `cubes`, paste `cubes.luau` and switch the editor to **Kumi**, it draws the graph. Set the tick rate to 16, turn on **Players can open rooms** and **Close when it stays empty**.
+3. Open `demo` in Godot, open `main.tscn` and choose **Project › Tools › Ansekai: Export Scene...** with a deploy key that writes. In the **World** card of the `cubes` template pick the world, then publish the template. Without a world the cubes still play, but nothing checks the walls and there is no ball.
+4. Optionally add `gems` as a **Server** key in **Player Data**, so only the room counts gems.
+5. Build the plugin, select the Main node and put the game key of your game in it, then run. Open it twice, or on two machines, and both cubes are in the same arena.
 
 ## Install
 

@@ -1,33 +1,29 @@
 extends Node3D
 
 # Cube Party: every player is a cube in one arena, the room drops gems and the first cube on one gets the point
-# Everything is built here in code, the scene is this one node
+# The cube of a player is cube.tscn with an AnsekaiSync, so the other players see it with no code and the room knows where it is. The arena and the
+# ball are in main.tscn: Export Scene sends them as the world of the room, then the room checks every move against the walls and moves the ball
 
 # Fill these from the SDK page of the panel, then run the scene
 @export var url := "http://127.0.0.1:4000"
 @export var game_key := "191fff09b93b44169e4ede128a14f965"
 
 const TEMPLATE := "cubes" # The room template in the panel, cubes.luau and cubes.kumi.json
-const ARENA := 19.0 # Half of the floor a cube may walk, the room clamps to the same
-const SPEED := 6.0 # The room lets 8 m a second through
+const SPEED := 6.0 # The AnsekaiSync of cube.tscn lets 11 m a second through, a jump included
 const JUMP := 7.5
 const GRAVITY := 22.0
-const SEND_EVERY := 0.05 # Twenty moves a second
+const PUSH := 0.6 # How hard a cube pushes the ball it walks into
 const SETTINGS := "user://cube-party.cfg" # The server, the key and the name typed last, every window of the machine shares them
 
 var ansekai: AnsekaiClient
 var room: AnsekaiRoom
 var me := ""
-var cube: Node3D
-var others := {} # Player id to {node, line, label, hue, name}
+var cube: CharacterBody3D
 var gems := {} # Index of the gem to its node
-var scores := {} # Player id to {name, score, hue}
-var fall := 0.0
+var scores := {} # Player id to {name, score, hue}, the cubes of others read theirs here
 var landed := true
-var placed := false
 var view_yaw := 0.0
 var view_pitch := -0.45
-var since_send := 0.0
 var clock := 0.0
 
 var camera: Camera3D
@@ -46,6 +42,7 @@ var hint: Label
 
 
 func _ready() -> void:
+	add_to_group("party")
 	build_world()
 	build_ui()
 
@@ -130,25 +127,34 @@ func build_world() -> void:
 	floor_material.uv1_scale = Vector3(20, 20, 1)
 	floor_material.roughness = 0.9
 
-	var floor_mesh := PlaneMesh.new()
-	floor_mesh.size = Vector2(40, 40)
-
-	var ground := MeshInstance3D.new()
-	ground.mesh = floor_mesh
-	ground.material_override = floor_material
-	add_child(ground)
-
-	# Low walls on the edges and towers in the corners, only to look at
-	var wall_color := Color("7c8db5")
-
-	for side in [Vector3(0, 0.4, -20.25), Vector3(0, 0.4, 20.25), Vector3(-20.25, 0.4, 0), Vector3(20.25, 0.4, 0)]:
-		var wall := MeshInstance3D.new()
+	# The floor and the walls of the arena are the bodies of the scene, each gets a box to look at of the size of its shape
+	for body in $Arena.get_children():
+		var shape := body.get_node("Shape") as CollisionShape3D
 		var box := BoxMesh.new()
-		box.size = Vector3(41, 0.8, 0.5) if side.x == 0 else Vector3(0.5, 0.8, 41)
-		wall.mesh = box
-		wall.material_override = colored(wall_color)
-		wall.position = side
-		add_child(wall)
+		var look := MeshInstance3D.new()
+
+		box.size = (shape.shape as BoxShape3D).size
+		look.mesh = box
+
+		if body.name == "Floor":
+			floor_material.uv1_scale = Vector3(60, 60, 1)
+			look.material_override = floor_material
+		else:
+			look.material_override = colored(Color("7c8db5"))
+
+		body.add_child(look)
+
+	# The ball of the scene: the room moves it once Export Scene sent it with the world, a cube that walks into it holds it for a while
+	var ball := MeshInstance3D.new()
+	var sphere := SphereMesh.new()
+
+	sphere.radius = 0.6
+	sphere.height = 1.2
+	ball.mesh = sphere
+	ball.material_override = colored(Color("ff9f43"))
+	$Ball.add_child(ball)
+
+	# Towers in the corners, only to look at
 
 	var tower_colors := [Color("ff7a8a"), Color("ffc94a"), Color("5ed49a"), Color("6aa8ff")]
 	var corners := [Vector3(-21.5, 0, -21.5), Vector3(21.5, 0, -21.5), Vector3(-21.5, 0, 21.5), Vector3(21.5, 0, 21.5)]
@@ -167,48 +173,13 @@ func build_world() -> void:
 	camera.position = Vector3(0, 14, 26)
 	add_child(camera)
 
-	cube = make_cube(Color.WHITE, "You")
+
+# The cube of this player, made for each arena: its AnsekaiSync tells the room about it once the client joined, and takes it away with the cube
+func make_cube() -> void:
+	cube = load("res://cube.tscn").instantiate()
+	cube.position = Vector3(randf_range(-8, 8), 0, randf_range(-8, 8))
 	add_child(cube)
-
-
-# A cube with two eyes on its front, the front of a node is -Z
-func make_cube(color: Color, label_text: String) -> Node3D:
-	var root := Node3D.new()
-	var body := MeshInstance3D.new()
-	var box := BoxMesh.new()
-
-	box.size = Vector3(1, 1, 1)
-	body.name = "Body"
-	body.mesh = box
-	body.position.y = 0.5
-	body.material_override = colored(color)
-	root.add_child(body)
-
-	for side in [-0.2, 0.2]:
-		var eye := MeshInstance3D.new()
-		var eye_box := BoxMesh.new()
-		eye_box.size = Vector3(0.14, 0.2, 0.05)
-		eye.mesh = eye_box
-		eye.material_override = colored(Color("1c2233"))
-		eye.position = Vector3(side, 0.15, -0.51)
-		body.add_child(eye)
-
-	var label := Label3D.new()
-	label.name = "Label"
-	label.text = label_text
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.position.y = 1.55
-	label.font_size = 40
-	label.outline_size = 10
-	label.no_depth_test = true
-	root.add_child(label)
-
-	return root
-
-
-func paint(node: Node3D, hue: int) -> void:
-	var body := node.get_node("Body") as MeshInstance3D
-	(body.material_override as StandardMaterial3D).albedo_color = Color.from_hsv(hue / 360.0, 0.62, 0.97)
+	cube.name_it("You")
 
 
 func make_gem() -> MeshInstance3D:
@@ -405,6 +376,7 @@ func play() -> void:
 
 		room_id = made.body.room.id
 
+	make_cube()
 	room = ansekai.join(room_id)
 	room.state_changed.connect(on_state)
 	room.message.connect(on_message)
@@ -429,13 +401,11 @@ func stop(why: String) -> void:
 	front.visible = true
 	hud.visible = false
 	room = null
-	placed = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
-	for id in others:
-		others[id].node.queue_free()
-
-	others.clear()
+	if cube != null:
+		cube.queue_free()
+		cube = null
 
 	for index in gems:
 		gems[index].queue_free()
@@ -465,42 +435,15 @@ func on_state(change: Dictionary) -> void:
 		var id: String = key.substr(8)
 		scores[id] = {"name": value.name, "score": value.score, "hue": value.hue}
 
-		if id == me:
-			# The room puts the cube somewhere when it joins, after that the cube walks itself
-			paint(cube, value.hue)
-
-			if not placed:
-				cube.position = value.at
-				placed = true
-
-			continue
-
-		if not others.has(id):
-			var node := make_cube(Color.WHITE, value.name)
-			add_child(node)
-			node.position = value.at
-			others[id] = {"node": node, "line": AnsekaiTimeline.create(4), "hue": -1, "name": value.name}
-
-		var other = others[id]
-
-		if other.hue != value.hue:
-			paint(other.node, value.hue)
-			other.hue = value.hue
-
-		if other.name != value.name:
-			(other.node.get_node("Label") as Label3D).text = value.name
-			other.name = value.name
-
-		other.line.push(change.time, PackedFloat64Array([value.at.x, value.at.y, value.at.z, value.yaw]))
+		if id == me and cube != null:
+			cube.paint(value.hue)
 
 	for key in change.removed:
 		if key.begins_with("players/"):
 			var id: String = key.substr(8)
 
-			if others.has(id):
-				toast("%s left" % others[id].name, Color("b8c2d8"))
-				others[id].node.queue_free()
-				others.erase(id)
+			if scores.has(id) and id != me:
+				toast("%s left" % scores[id].name, Color("b8c2d8"))
 
 			scores.erase(id)
 
@@ -515,10 +458,10 @@ func on_message(data) -> void:
 	toast("%s got a gem" % who, Color("4fe3ff") if data.by == me else Color.WHITE)
 	burst(Vector3(data.at.x, data.at.y, data.at.z))
 
-	if data.by == me:
+	if data.by == me and cube != null:
 		var pop := create_tween()
-		pop.tween_property(cube, "scale", Vector3(1.35, 1.35, 1.35), 0.08)
-		pop.tween_property(cube, "scale", Vector3.ONE, 0.18)
+		pop.tween_property(cube.get_node("Body"), "scale", Vector3(1.35, 1.35, 1.35), 0.08)
+		pop.tween_property(cube.get_node("Body"), "scale", Vector3.ONE, 0.18)
 
 
 # Small cubes fly out of a gem that was taken
@@ -577,29 +520,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	clock += delta
 
-	if room != null and placed:
-		walk(delta)
-		since_send += delta
-
-		if since_send >= SEND_EVERY:
-			since_send = 0.0
-			room.input({"kind": "move", "at": cube.position, "yaw": cube.rotation.y})
-
-		# The others a little in the past, between two snapshots, a hop of the body while they move
-		var moment := room.render_time()
-
-		for id in others:
-			var other = others[id]
-			var now: PackedFloat64Array = other.line.sample(moment, 1 << 3)
-
-			if now.size() == 4:
-				var before: Vector3 = other.node.position
-				other.node.position = Vector3(now[0], now[1], now[2])
-				other.node.rotation.y = now[3]
-				var moving := before.distance_to(other.node.position) > 0.01
-				var body := other.node.get_node("Body") as Node3D
-				body.position.y = 0.5 + (absf(sin(clock * 14.0)) * 0.12 if moving and now[1] < 0.05 else 0.0)
-
+	if room != null:
 		var ping := room.ping()
 		ping_label.text = "" if ping < 0 else "%d ms" % roundi(ping * 1000)
 
@@ -612,7 +533,12 @@ func _process(delta: float) -> void:
 	follow(delta)
 
 
-# The cube walks where the camera looks, it turns towards where it goes
+func _physics_process(delta: float) -> void:
+	if room != null and cube != null:
+		walk(delta)
+
+
+# The cube walks where the camera looks, it turns towards where it goes; the walls stop it here and in the room alike
 func walk(delta: float) -> void:
 	var input := Vector2.ZERO
 
@@ -629,35 +555,40 @@ func walk(delta: float) -> void:
 	var right := Vector3(cos(view_yaw), 0, -sin(view_yaw))
 	var direction := (forward * input.y + right * input.x).normalized()
 
-	cube.position += direction * SPEED * delta
-	cube.position.x = clampf(cube.position.x, -ARENA, ARENA)
-	cube.position.z = clampf(cube.position.z, -ARENA, ARENA)
+	cube.velocity.x = direction.x * SPEED
+	cube.velocity.z = direction.z * SPEED
 
 	if direction != Vector3.ZERO:
 		cube.rotation.y = lerp_angle(cube.rotation.y, atan2(-direction.x, -direction.z), minf(1.0, delta * 12.0))
 
-	if Input.is_physical_key_pressed(KEY_SPACE) and landed:
-		fall = JUMP
+	if Input.is_physical_key_pressed(KEY_SPACE) and cube.is_on_floor():
+		cube.velocity.y = JUMP
 		landed = false
 
-	fall -= GRAVITY * delta
-	cube.position.y = maxf(0.0, cube.position.y + fall * delta)
+	cube.velocity.y -= GRAVITY * delta
+	cube.move_and_slide()
+
+	# A cube pushes the ball it walks into, the room hands the ball to this player for that
+	for index in cube.get_slide_collision_count():
+		var hit := cube.get_slide_collision(index)
+
+		if hit.get_collider() is RigidBody3D:
+			(hit.get_collider() as RigidBody3D).apply_central_impulse(-hit.get_normal() * PUSH)
 
 	# A landing squashes the cube for a moment
-	if cube.position.y == 0.0 and not landed:
+	if cube.is_on_floor() and not landed:
 		landed = true
-		fall = 0.0
 		var squash := create_tween()
-		squash.tween_property(cube, "scale", Vector3(1.25, 0.75, 1.25), 0.06)
-		squash.tween_property(cube, "scale", Vector3.ONE, 0.16)
+		squash.tween_property(cube.get_node("Body"), "scale", Vector3(1.25, 0.75, 1.25), 0.06)
+		squash.tween_property(cube.get_node("Body"), "scale", Vector3.ONE, 0.16)
 
 
 func follow(delta: float) -> void:
-	var target := cube.position + Vector3(0, 0.6, 0)
+	var target := (cube.position if cube != null else Vector3.ZERO) + Vector3(0, 0.6, 0)
 	var back := Vector3(sin(view_yaw) * cos(view_pitch), -sin(view_pitch), cos(view_yaw) * cos(view_pitch)) * 8.0
 	var wanted := target + back
 
-	if room == null:
+	if room == null or cube == null:
 		# Before playing the camera turns slowly around the arena
 		wanted = Vector3(sin(clock * 0.15) * 26.0, 14.0, cos(clock * 0.15) * 26.0)
 		target = Vector3.ZERO

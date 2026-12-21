@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Demo: Cube Party moves its cubes as synced bodies, `cube.tscn` with an AnsekaiSync, and the room counts a gem by where it accepted the cube. The arena is in `main.tscn` for Export Scene, with a ball the room moves and the cubes push. `test/party.gd` plays it against a server.
 - Bodies of the server: `AnsekaiSync` has the `authority` SERVER for a body placed in the level, like a ball or a door, with a `key` Export Scene gives it. Export Scene sends it with the world as an object that moves, a room moves it with physics and every client draws it; a player that touches it holds it and moves it with the physics of Godot until the room takes it back. `AnsekaiRoom` has the signal `sync_authority`.
 
 ## 1.3.0
