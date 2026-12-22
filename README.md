@@ -174,3 +174,9 @@ That puts `libansekai.windows.template_debug.x86_64.dll` and the release one in 
 A game copies `demo/addons/ansekai` into its own project. The library exports only the entry Godot calls, the Mbed TLS inside never meets the one of Godot.
 
 `demo/test/e2e.gd` runs the plugin against a real server without a screen, the end to end tests of the backend run it when `ANSEKAI_E2E_GODOT` names a Godot.
+
+## Documentation
+
+- [Guide](guide/README.md), Turkish [guide/README.tr.md](guide/README.tr.md): every module, file and function in plain words, next to the `ARCHITECTURE.md` files
+- [CONTRIBUTING.md](CONTRIBUTING.md), Turkish [CONTRIBUTING.tr.md](CONTRIBUTING.tr.md): how to change the code and send it
+- [Threat model of Ansekai](https://github.com/ansekaihq/Ansekai/blob/main/THREAT_MODEL.md): what is trusted, what is attacked and what stops it
