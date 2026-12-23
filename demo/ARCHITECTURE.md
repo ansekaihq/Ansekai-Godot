@@ -23,7 +23,7 @@ Words used here. Ansekai is the game backend. Tsunagi is its io_uring network en
 
 - `main.gd` is the only owner of game state on the client. `cube.gd` reads `main.scores` through the group `party`.
 - `cubes.luau` is the only owner of game rules (gems, score, names). The client only draws what the room says.
-- `test/e2e.gd` and `test/party.gd` are separate `SceneTree` scripts. They do not use the demo UI except `party.gd play`, which instances `main.tscn`.
+- `test/e2e.gd`, `test/party.gd` and `test/local.gd` are separate `SceneTree` scripts. They do not use the demo UI except `party.gd play`, which instances `main.tscn`.
 
 ## 2. Main data flows
 
@@ -47,7 +47,7 @@ room tick: ansekai.room.sync.position(id) near gem?
 client: on_state (gems, scores, board)  on_message (toast, burst)
 ```
 
-Other players' cubes: the sync system instantiates `cube.tscn` copies; `cube.gd` `_process` paints and names them from `main.scores[sync.owner_id]`.
+Other players' cubes: the sync system instantiates `cube.tscn` copies, because `ansekai/sync/scenes` in `project.godot` lists that scene; `cube.gd` `_process` paints and names them from `main.scores[sync.owner_id]`.
 
 Test flows: `e2e.gd run` goes through guest, content, Player Data, realtime, files, cancel, room; then optional `exported`, `synced`, `held`. `party.gd export` uploads the arena world; `party.gd play` plays and tries to cheat.
 
@@ -72,7 +72,8 @@ The demo code is single threaded GDScript on the Godot main thread. It has no lo
 
 ## 6. Security boundaries
 
-- Trusted: nothing from the client about score. The room computes picks from the position it accepted (`ansekai.room.sync.position`), within `max_speed` (11.0 in `cube.tscn`) and the exported world walls.
+- Trusted: nothing from the client about score. The room computes picks from the position it accepted (`ansekai.room.sync.position`), within the speed the template of the room gives `res://cube.tscn` (`max_speed`, 11.0 in `cube.tscn`, on servers up to Ansekai 1.18) and the exported world walls.
+- Not trusted: the scene another player names. A copy is made only from a scene in the list of the game, everything else gives a warning.
 - Checked by the room script: `hello` name must be a string of at most 16 characters, else ignored. The client edit box also limits to 16.
 - Checked by the client: an empty game key stops `play`; `on_message` only accepts a Dictionary with `kind == "pick"`.
 - Secrets: the game key edit box is `secret = true`. The key and url are saved in `user://cube-party.cfg`. The default `game_key` in `main.gd` is a local development key. World upload needs a deploy key (`ansekai_dk_...`); the wrong one must give status 401 (tested).
@@ -81,22 +82,23 @@ The demo code is single threaded GDScript on the Godot main thread. It has no lo
 
 - 6 gems, board of 6 rows, 16 character names, toasts live 3.1 s, burst makes 10 bits.
 - `cube.gd` `_process` looks up the `party` group every frame per copy; fine for a demo, not for hundreds of cubes.
-- Speed budget: `SPEED` 6 plus `JUMP` 7.5 must stay under `max_speed` 11.0 or the room corrects the cube.
+- Speed budget: `SPEED` 6 plus `JUMP` 7.5 must stay under the speed the room allows, 11.0, or the room corrects the cube.
 - Arena: floor 40x40, walls at plus or minus 20.25; gems at -17..17.
 
 ## 8. How it is tested
 
 - `test/e2e.gd`: plugin features against a real server (`run`, `exported`, `synced`, `held`, helpers `ball_scene`, `walk`, `until`, `fail`).
 - `test/party.gd`: `export_arena` and `play` of the real demo, including a fake cheat at x = 24.
+- `test/local.gd`: what the plugin decides without a server: which scenes a copy is made from, which home a world goes to, who reads the file of the deploy key.
 - Scene `test/hero.tscn` is the test character.
-- Both are started by `Ansekai/backend/tests/e2e/native.py` with `godot --headless --path demo --script res://test/<name>.gd -- <args>`. Success is `ok` and exit 0.
+- The first two are started by `Ansekai/backend/tests/e2e/native.py` with `godot --headless --path demo --script res://test/<name>.gd -- <args>`. Success is `ok` and exit 0.
 - Needs: test content published (tr texts, `shop.gems = 120`), a fresh game for world version 1, template `cubes`, Guest login on.
 
 ## 9. How to add or change
 
 1. New rule or score source: edit the Kumi graph (`cubes.kumi.json`) in the panel, save to regenerate `cubes.luau`. If it writes a new state key, read it in `main.gd` `on_state`. Never edit `cubes.luau`.
-2. Faster cubes: raise `SPEED` in `main.gd` and `max_speed` in `cube.tscn` together.
+2. Faster cubes: raise `SPEED` in `main.gd` and the speed of `res://cube.tscn` in the template of the room together (`max_speed` in `cube.tscn` for a server up to Ansekai 1.18).
 3. Different arena: edit shapes in `main.tscn`, export and upload the world again, change the gem range in the graph, the towers in `build_world`, and the `19.75` checks in `test/party.gd`.
 4. New plugin test: add a block in `run` in `test/e2e.gd` ending in `return fail(...)`; world tests get a function like `held`.
 5. More HUD: create the node in `build_ui`, fill it in `update_board` or `_process`.
-6. New synced thing: add an `AnsekaiSync` child, set `prefab` (to draw copies) and `max_speed`.
+6. New synced thing: add an `AnsekaiSync` child, list its scene in **Project Settings › Ansekai › Sync › Scenes** (or `AnsekaiSync.register`) and give its path a shape and a speed in the template of the room.

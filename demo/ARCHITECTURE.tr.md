@@ -23,7 +23,7 @@ Burada geçen kelimeler. Ansekai oyun backend'idir. Tsunagi onun io_uring ağ mo
 
 - İstemcide oyun durumunun tek sahibi `main.gd`'dir. `cube.gd`, `party` grubu üzerinden `main.scores`'u okur.
 - Oyun kurallarının (mücevher, puan, isim) tek sahibi `cubes.luau`'dur. İstemci sadece room'un söylediğini çizer.
-- `test/e2e.gd` ve `test/party.gd` ayrı `SceneTree` betikleridir. Demo arayüzünü kullanmazlar; tek istisna `main.tscn`'i örnekleyen `party.gd play`'dir.
+- `test/e2e.gd`, `test/party.gd` ve `test/local.gd` ayrı `SceneTree` betikleridir. Demo arayüzünü kullanmazlar; tek istisna `main.tscn`'i örnekleyen `party.gd play`'dir.
 
 ## 2. Ana veri akışları
 
@@ -47,7 +47,7 @@ room tick: ansekai.room.sync.position(id) mücevhere yakın mı?
 istemci: on_state (gems, scores, tablo)  on_message (toast, burst)
 ```
 
-Diğer oyuncuların küpleri: sync sistemi `cube.tscn` kopyaları üretir; `cube.gd` `_process` onları `main.scores[sync.owner_id]` ile boyar ve adlandırır.
+Diğer oyuncuların küpleri: sync sistemi `cube.tscn` kopyaları üretir, çünkü `project.godot` içindeki `ansekai/sync/scenes` o sahneyi listeler; `cube.gd` `_process` onları `main.scores[sync.owner_id]` ile boyar ve adlandırır.
 
 Test akışları: `e2e.gd run` sırayla guest, content, Player Data, realtime, dosyalar, iptal, room adımlarını yapar; sonra isteğe bağlı `exported`, `synced`, `held`. `party.gd export` arena dünyasını yükler; `party.gd play` oynar ve hile dener.
 
@@ -72,7 +72,8 @@ Demo kodu Godot ana thread'inde çalışan tek thread'li GDScript'tir. Kilit yok
 
 ## 6. Güvenlik sınırları
 
-- Güvenilen: puan hakkında istemciden hiçbir şeye güvenilmez. Room, kabul ettiği konumdan (`ansekai.room.sync.position`) mücevher almayı hesaplar; konum `max_speed` (`cube.tscn`'de 11.0) ve dışa aktarılan dünya duvarlarıyla sınırlıdır.
+- Güvenilen: puan hakkında istemciden hiçbir şeye güvenilmez. Room, kabul ettiği konumdan (`ansekai.room.sync.position`) mücevher almayı hesaplar; konum, odanın şablonunun `res://cube.tscn`'e verdiği hız (Ansekai 1.18'e kadar olan sunucularda `cube.tscn`'deki `max_speed`, 11.0) ve dışa aktarılan dünya duvarlarıyla sınırlıdır.
+- Güvenilmeyen: başka bir oyuncunun adlandırdığı sahne. Kopya yalnızca oyunun listesindeki bir sahneden üretilir, geri kalan her şey bir uyarı verir.
 - Room betiğinin denetledikleri: `hello` ismi en çok 16 karakterlik bir string olmalı, değilse yok sayılır. İstemcideki edit kutusu da 16 ile sınırlar.
 - İstemcinin denetledikleri: boş game key `play`'i durdurur; `on_message` yalnızca `kind == "pick"` olan Dictionary kabul eder.
 - Sırlar: game key kutusu `secret = true`'dur. Key ve url `user://cube-party.cfg` içinde saklanır. `main.gd`'deki varsayılan `game_key` yerel geliştirme anahtarıdır. World yüklemek deploy key (`ansekai_dk_...`) ister; yanlışı 401 vermelidir (test edilir).
@@ -81,22 +82,23 @@ Demo kodu Godot ana thread'inde çalışan tek thread'li GDScript'tir. Kilit yok
 
 - 6 mücevher, 6 satırlık tablo, 16 karakterlik isim, toast 3.1 sn yaşar, burst 10 parça yapar.
 - `cube.gd` `_process`, her kopya için her karede `party` grubunu arar; demo için yeter, yüzlerce küp için yetmez.
-- Hız payı: `SPEED` 6 artı `JUMP` 7.5, `max_speed` 11.0'ın altında kalmalı, yoksa room küpü düzeltir.
+- Hız payı: `SPEED` 6 artı `JUMP` 7.5, odanın izin verdiği hızın, 11.0'ın altında kalmalı, yoksa room küpü düzeltir.
 - Arena: zemin 40x40, duvarlar artı eksi 20.25'te; mücevherler -17..17.
 
 ## 8. Nasıl test edilir
 
 - `test/e2e.gd`: eklenti özellikleri gerçek sunucuya karşı (`run`, `exported`, `synced`, `held`, yardımcılar `ball_scene`, `walk`, `until`, `fail`).
 - `test/party.gd`: gerçek demonun `export_arena` ve `play` adımları, x = 24'te sahte hile dahil.
+- `test/local.gd`: eklentinin sunucusuz karar verdikleri: kopyanın hangi sahnelerden üretildiği, bir world'ün hangi home'a gittiği, deploy key dosyasını kimin okuduğu.
 - `test/hero.tscn` test karakteridir.
-- İkisi de `Ansekai/backend/tests/e2e/native.py` ile `godot --headless --path demo --script res://test/<ad>.gd -- <argümanlar>` olarak başlatılır. Başarı `ok` ve çıkış kodu 0'dır.
+- İlk ikisi `Ansekai/backend/tests/e2e/native.py` ile `godot --headless --path demo --script res://test/<ad>.gd -- <argümanlar>` olarak başlatılır. Başarı `ok` ve çıkış kodu 0'dır.
 - Gerekenler: yayınlanmış test içeriği (tr metinleri, `shop.gems = 120`), world sürümü 1 için temiz bir oyun, `cubes` şablonu, Guest girişi açık.
 
 ## 9. Nasıl eklenir ya da değiştirilir
 
 1. Yeni kural ya da puan kaynağı: panelde Kumi grafiğini (`cubes.kumi.json`) düzenle, kaydet, `cubes.luau` yeniden üretilir. Yeni state anahtarı yazıyorsa `main.gd` `on_state` içinde oku. `cubes.luau`'yu asla elle düzenleme.
-2. Daha hızlı küp: `main.gd`'de `SPEED` ile `cube.tscn`'de `max_speed`'i birlikte yükselt.
+2. Daha hızlı küp: `main.gd`'de `SPEED` ile odanın şablonunda `res://cube.tscn`'in hızını birlikte yükselt (Ansekai 1.18'e kadar olan bir sunucu için `cube.tscn`'de `max_speed`).
 3. Farklı arena: `main.tscn` şekillerini düzenle, dünyayı yeniden dışa aktarıp yükle, grafikteki mücevher aralığını, `build_world` içindeki kuleleri ve `test/party.gd` içindeki `19.75` denetimlerini değiştir.
 4. Yeni eklenti testi: `test/e2e.gd` `run` içine `return fail(...)` ile biten bir blok ekle; world testleri için `held` gibi bir fonksiyon yaz.
 5. HUD'a daha fazla şey: node'u `build_ui` içinde oluştur, `update_board` ya da `_process` içinde doldur.
-6. Yeni senkron şey: bir `AnsekaiSync` alt node'u ekle, `prefab` (kopyaları çizmek için) ve `max_speed` ayarla.
+6. Yeni senkron şey: bir `AnsekaiSync` alt node'u ekle, sahnesini **Project Settings › Ansekai › Sync › Scenes** listesine koy (ya da `AnsekaiSync.register`) ve yoluna odanın şablonunda bir şekil ve hız ver.

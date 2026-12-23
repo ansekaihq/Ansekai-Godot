@@ -4,9 +4,11 @@ extends Node
 
 # Put it under the body of a scene a player makes while the game runs, like its character or a thrown crate, and that body is the same in every
 # client of the room: no code. Once a client of the game joined a room it tells the room about the body and sends where it is every frame, the other
-# clients make the same scene and move it smoothly. In a room whose template has a world the server checks every move against it: a way through a
-# wall, a place inside one, too much speed or a jump is taken back and the body is put where the server last accepted it
-# The shape the server checks with comes from the first CollisionShape3D of the body: a capsule, a cylinder, a sphere or a box
+# clients make the same scene and move it smoothly. They only make scenes the game listed: Project Settings > Ansekai > Sync > Scenes, or register below
+# In a room whose template has a world the server checks every move against it: a way through a wall, a place inside one, too much speed or a jump is
+# taken back and the body is put where the server last accepted it. The shape, the speed, the step and the skin it checks with are set in the panel, for
+# the path of the scene in the template of the room. A server up to Ansekai 1.18 takes the ones of this node and the first CollisionShape3D of the body:
+# a capsule, a cylinder, a sphere or a box
 # With the authority SERVER it is a body placed in the scene, like a ball or a door: Export Scene sends it with the world and the server moves it with
 # physics; a player that touches it holds it for a while and moves it with the physics of Godot, the server checks those moves too
 
@@ -24,13 +26,13 @@ signal corrected
 ## What other clients make for it, a scene of the game. Empty is the scene the body is the root of
 @export_file("*.tscn", "*.scn") var prefab := ""
 
-## Meters a second it may go at most, 0 checks no speed
+## Only for a server up to Ansekai 1.18: meters a second it may go at most, 0 checks no speed. On newer ones the template of the room says how fast this scene may go, in the panel
 @export var max_speed := 0.0
 
-## Stairs as high as this are no wall
+## Only for a server up to Ansekai 1.18: stairs as high as this are no wall. On newer ones it is set in the template of the room
 @export var step := 0.3
 
-## Touching a wall this close is no hit
+## Only for a server up to Ansekai 1.18: touching a wall this close is no hit. On newer ones it is set in the template of the room
 @export var skin := 0.08
 
 ## Seconds behind the room the copies of others are drawn, more is smoother on a bad network
@@ -77,6 +79,12 @@ func _enter_tree() -> void:
 func _exit_tree_placed() -> void:
 	if authority == Authority.SERVER and _placed.get(key) == self:
 		_placed.erase(key)
+
+
+## Let copies of a scene be made for other players, by its path or as a PackedScene, like the list in Project Settings > Ansekai > Sync > Scenes
+## Call it before joining a room, in every build of the game. A scene that isn't listed is never made because another player names it
+static func register(scene: Variant) -> void:
+	preload("res://addons/ansekai/sync/sync_rooms.gd").register(scene)
 
 
 static func placed(name: String) -> AnsekaiSync:
@@ -167,12 +175,12 @@ func _spawned(room: AnsekaiRoom, made: Dictionary) -> void:
 	_last = (get_parent() as Node3D).global_position
 
 
-# What the room checks: the first shape of the body, scaled, its center from the place of the body as it is now
+# What the room hears of it, with what a server up to Ansekai 1.18 checks: the first shape of the body, scaled, its center from the place of the body as it is now
 func _options(body: Node3D) -> Dictionary:
 	var scale := body.global_basis.get_scale().abs()
 	var width := maxf(scale.x, scale.z)
 	var options := {
-		"prefab": prefab if prefab != "" else body.scene_file_path,
+		"prefab": preload("res://addons/ansekai/sync/sync_rooms.gd").path_of(prefab if prefab != "" else body.scene_file_path),
 		"max_speed": max_speed,
 		"step": step,
 		"skin": skin,

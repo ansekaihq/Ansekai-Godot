@@ -9,7 +9,7 @@ extends Node3D
 @export var game_key := "191fff09b93b44169e4ede128a14f965"
 
 const TEMPLATE := "cubes" # The room template in the panel, cubes.luau and cubes.kumi.json
-const SPEED := 6.0 # The AnsekaiSync of cube.tscn lets 11 m a second through, a jump included
+const SPEED := 6.0 # With a jump the cube stays under the 11 m a second the room lets res://cube.tscn go
 const JUMP := 7.5
 const GRAVITY := 22.0
 const PUSH := 0.6 # How hard a cube pushes the ball it walks into

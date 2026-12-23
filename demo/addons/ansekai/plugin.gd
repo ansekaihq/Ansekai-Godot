@@ -3,8 +3,11 @@ extends EditorPlugin
 
 # Project > Tools > Ansekai: Export Scene sends the still collision of the edited scene to Worlds of the game as a locked world, a new export is its next
 # version. The autoload AnsekaiSyncRooms makes the copies of the synced bodies of other players, also in a client that has none of its own
-# The deploy key is a secret: it stays in the metadata of the editor for this project, under .godot, and never in a file of the project
+# Project Settings > Ansekai > Sync > Scenes is the list of scenes it makes them from
+# The deploy key is a secret: it stays beside the settings of the editor, in a file only its user reads, and never in a file of the project
 
+const DeployKey := preload("res://addons/ansekai/world/deploy_key.gd")
+const SyncRooms := preload("res://addons/ansekai/sync/sync_rooms.gd")
 const MENU := "Ansekai: Export Scene..."
 
 var _dialog: ConfirmationDialog
@@ -15,6 +18,7 @@ var _status: Label
 func _enter_tree() -> void:
 	add_autoload_singleton("AnsekaiSyncRooms", "res://addons/ansekai/sync/sync_rooms.gd")
 	add_tool_menu_item(MENU, _open)
+	_add_setting()
 
 
 func _exit_tree() -> void:
@@ -25,8 +29,49 @@ func _exit_tree() -> void:
 		_dialog.queue_free()
 
 
+# The list of synced scenes shows up in the settings of the project, an empty one isn't written to project.godot
+func _add_setting() -> void:
+	if not ProjectSettings.has_setting(SyncRooms.SCENES):
+		ProjectSettings.set_setting(SyncRooms.SCENES, PackedStringArray())
+
+	ProjectSettings.set_initial_value(SyncRooms.SCENES, PackedStringArray())
+	ProjectSettings.set_as_basic(SyncRooms.SCENES, true)
+	ProjectSettings.add_property_info({"name": SyncRooms.SCENES, "type": TYPE_PACKED_STRING_ARRAY, "hint": PROPERTY_HINT_TYPE_STRING,
+		"hint_string": "%d/%d:*.tscn,*.scn" % [TYPE_STRING, PROPERTY_HINT_FILE]})
+
+
 func _setting(name: String, fallback := "") -> String:
 	return str(EditorInterface.get_editor_settings().get_project_metadata("ansekai", name, fallback))
+
+
+func _key_folder() -> String:
+	return EditorInterface.get_editor_paths().get_config_dir().path_join("ansekai")
+
+
+func _read_key() -> String:
+	return DeployKey.read(_key_folder(), ProjectSettings.globalize_path("res://"))
+
+
+func _write_key(key: String) -> void:
+	var error := DeployKey.write(_key_folder(), ProjectSettings.globalize_path("res://"), key)
+
+	if error != OK:
+		push_warning("Ansekai: the deploy key couldn't be kept in %s: %s" % [_key_folder(), error_string(error)])
+
+
+# Version 1.4 kept the key in the metadata of the project, it moves out of there once
+func _move_key() -> void:
+	var before := _setting("deploy_key")
+
+	if before == "":
+		return
+
+	if _read_key() == "":
+		_write_key(before)
+
+	# A key that couldn't be written stays where it was
+	if _read_key() != "":
+		EditorInterface.get_editor_settings().set_project_metadata("ansekai", "deploy_key", null)
 
 
 func _open() -> void:
@@ -35,9 +80,10 @@ func _open() -> void:
 	if _dialog == null:
 		_make_dialog()
 
+	_move_key()
 	_fields.url.text = _setting("url")
 	_fields.game.text = _setting("game")
-	_fields.key.text = _setting("deploy_key")
+	_fields.key.text = _read_key()
 	_fields.world.text = _setting("world." + (scene.scene_file_path if scene else ""), scene.name if scene else "")
 	_status.text = "" if scene else "Open the scene to export first."
 	_dialog.popup_centered(Vector2i(520, 0))
@@ -92,8 +138,10 @@ func _export() -> void:
 
 	settings.set_project_metadata("ansekai", "url", url)
 	settings.set_project_metadata("ansekai", "game", game)
-	settings.set_project_metadata("ansekai", "deploy_key", key)
 	settings.set_project_metadata("ansekai", "world." + scene.scene_file_path, world)
+
+	if key != _read_key():
+		_write_key(key)
 
 	var made := AnsekaiWorldExport.export_scene(scene)
 

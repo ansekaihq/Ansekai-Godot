@@ -1,0 +1,7 @@
+# Updates of the actions come as pull requests, godot-cpp and the native SDK are pinned in CMakeLists.txt and moved by hand
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

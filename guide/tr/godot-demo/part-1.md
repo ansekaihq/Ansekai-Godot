@@ -36,7 +36,7 @@ start Godot -> main.tscn (Main node, main.gd)
 
 ### `cube.gd` — bir oyuncunun küpü (kendi küpü ya da başkasının kopyası)
 
-`extends CharacterBody3D`. `cube.tscn` sahnesi şunlardan oluşur: bu betiği taşıyan bir `CharacterBody3D`, bir `Shape` (`CollisionShape3D`, 0.5 yukarı kaldırılmış kutu şekli) ve `prefab = "res://cube.tscn"` ile `max_speed = 11.0` ayarlı bir `AnsekaiSync` node'u. `prefab`, sync sisteminin bu küpün diğer oyuncular için çizilecek kopyasında hangi sahneyi örnekleyeceğini (instantiate) söyler. Görünen gövde kodla oluşturulur, böylece sahne çok küçük kalır.
+`extends CharacterBody3D`. `cube.tscn` sahnesi şunlardan oluşur: bu betiği taşıyan bir `CharacterBody3D`, bir `Shape` (`CollisionShape3D`, 0.5 yukarı kaldırılmış kutu şekli) ve `prefab = "res://cube.tscn"` ile `max_speed = 11.0` ayarlı bir `AnsekaiSync` node'u. `prefab`, sync sisteminin bu küpün diğer oyuncular için çizilecek kopyasında hangi sahneyi örnekleyeceğini (instantiate) söyler; `project.godot` o sahneyi listeler, listede olmayan bir sahne asla üretilmez (bkz. [bölüm 2](part-2.md)). Görünen gövde kodla oluşturulur, böylece sahne çok küçük kalır.
 
 Değişkenler: `hue` (int, -1 = henüz boyanmadı), `label_text` (gösterilen ad), `_last` (zıplama (hop) için önceki karedeki konum), `_clock` (zıplama animasyonu için zaman). `sync`, `@onready var sync: AnsekaiSync = $AnsekaiSync` olarak tanımlıdır.
 
@@ -82,7 +82,7 @@ Her room tick'inde çalışır. Her oyuncu için: `ansekai.room.sync.position(id
 
 - `@export var url` = `"http://127.0.0.1:4000"`: sunucu adresi. `@export var game_key` = yazarın yerel oyununa ait 32 haneli hex anahtar: onu panelin SDK sayfasındaki kendi oyun anahtarınızla değiştirin. `_ready` içinde `url` varsayılan değilse kayıtlı olanın yerine geçer; `game_key` boş değilse kayıtlı olanın yerine geçer.
 - `TEMPLATE = "cubes"`: panelde room şablonu adı (`cubes.luau`/`cubes.kumi.json` ile aynı).
-- `SPEED = 6.0` m/s yürüme; `JUMP = 7.5`; `GRAVITY = 22.0`; `PUSH = 0.6` topa verilen itme (impulse). Yorum, `cube.tscn` sync'inin 11 m/s'ye izin verdiğini söyler (`max_speed = 11.0`), zıplama dahil; yani 6 yatay artı dikey hız bunun altında kalır.
+- `SPEED = 6.0` m/s yürüme; `JUMP = 7.5`; `GRAVITY = 22.0`; `PUSH = 0.6` topa verilen itme (impulse). Room, `res://cube.tscn`'in zıplama dahil 11 m/s gitmesine izin verir: bunu şablon söyler, Ansekai 1.18'e kadar olan bir sunucuda ise `cube.tscn`'deki `max_speed = 11.0`; yani 6 yatay artı dikey hız bunun altında kalır.
 - `SETTINGS = "user://cube-party.cfg"`: `play` bölümü ve `url`, `key`, `name` anahtarlarıyla bir `ConfigFile`. Makinedeki her pencere onu paylaşır.
 
 #### Değişkenler
@@ -184,7 +184,7 @@ Parametre eşlemesi: `worlds` şudur: `[game id, deploy key, template with a wor
 Kodla bir sahne kurar: StaticBody3D `Floor` (60x1x60, y -0.5'te), `Wall` (1x6x20, x 5'te), `Hidden` (`ansekai_ignore` grubunda, yani atlanır), bir hero sahnesi (`test/hero.tscn`, bir CharacterBody3D, world'ün dışında bırakılmalı) ve bir sunucu topu. `AnsekaiWorldExport.export_scene(scene, "Arena")` çağırır ve `bodies == 2`, `objects == 1`, `keys_given == 1` olmasını ve topun 12 karakterlik bir anahtar almasını bekler. Dosya baytlarını ayrıştırır: başlıkta ofset 8'de JSON uzunluğunu veren bir u32 vardır, JSON 12. bayttan başlar; ilk nesne aynı anahtara sahip olmalı, `motion == "dynamic"`, `shape.type == "sphere"`. Sonra `AnsekaiWorldUpload.send(root, url, game_id, deploy_key, "Godot Arena", bytes)` ok olmalı, `version == 1`, `world.bodies == 2`, `world.engine == "godot"`. Yanlış deploy anahtarıyla (`ansekai_dk_wrong`) ikinci bir yükleme 401 durumuyla başarısız olmalı. Sahneyi serbest bırakır. Not: `version == 1`, oyunda o adla daha önce bir world olmaması gerektiği anlamına gelir.
 
 #### `synced(template) -> bool` (async)
-Bir world'ü olan tek room'da iki oyuncu. Misafir olarak ikinci bir `AnsekaiClient` (`other`) oluşturur, `rooms.create` ile bir room yaratır, ikisi de katılır (`until` ile bekler). Çağrılar: `mine.sync_spawn({prefab:"Crate", data, shape:"box", size, center})`; diğeri onu `sync_objects()` içinde aynı prefab/data ve bir Quaternion `rotation` ile görmeli; `sync_despawn` onu diğeri için kaldırır. Sonra bir hero (`hero.tscn`, `max_speed = 6`), `sync.client = ansekai` ve "Godot" data adıyla: kopyası diğer istemci için görünmeli (ağaçta hero olmayan bir CharacterBody3D), `is_mine()` false olmalı, data adı korunmalı. Hero'yu 4.5 m/s ile x = 4'e yürütür (duvarın yakın yüzü 4.5'te) ve kopya 0.05 içinde onu izlemeli. Sonra x = 7'ye doğru (duvarın içinden) 6 m/s ile 2 sn yürür: `sync.corrected` tetiklenmeli ve hero x < 4.5'te olmalı (room onu geri koyar). Bu 2 sn sonra `corrected` tetiklenmediyse, hero room'a düzeltme için zaman vermek üzere en çok 5 sn daha hareketsiz durur (hızı 0 olan bir `walk`). Son olarak `hero.free()` ve kopya kaybolmalı.
+Bir world'ü olan tek room'da iki oyuncu. Misafir olarak ikinci bir `AnsekaiClient` (`other`) oluşturur, `rooms.create` ile bir room yaratır, ikisi de katılır (`until` ile bekler). Çağrılar: `mine.sync_spawn({prefab:"Crate", data, shape:"box", size, center})`; diğeri onu `sync_objects()` içinde aynı prefab/data ve bir Quaternion `rotation` ile görmeli; `sync_despawn` onu diğeri için kaldırır. Sonra `AnsekaiSync.register("res://test/hero.tscn")` ve bir hero (`hero.tscn`, `max_speed = 6`), `sync.client = ansekai` ve "Godot" data adıyla: kopyası diğer istemci için görünmeli (ağaçta hero olmayan bir CharacterBody3D), `is_mine()` false olmalı, data adı korunmalı. Hero'yu 4.5 m/s ile x = 4'e yürütür (duvarın yakın yüzü 4.5'te) ve kopya 0.05 içinde onu izlemeli. Sonra x = 7'ye doğru (duvarın içinden) 6 m/s ile 2 sn yürür: `sync.corrected` tetiklenmeli ve hero x < 4.5'te olmalı (room onu geri koyar). Bu 2 sn sonra `corrected` tetiklenmediyse, hero room'a düzeltme için zaman vermek üzere en çok 5 sn daha hareketsiz durur (hızı 0 olan bir `walk`). Son olarak `hero.free()` ve kopya kaybolmalı.
 
 #### `ball_scene(key: String, at: Vector3) -> RigidBody3D`
 Küreli (yarıçap 0.5) `Ball` adlı bir `RigidBody3D` ve `authority = AnsekaiSync.Authority.SERVER`, verilen anahtar ve `client = ansekai` ile `AnsekaiSync` adlı bir `AnsekaiSync` yapar. `exported` (boş anahtar, yani bir tane üretilir) ve `held` tarafından kullanılır.
@@ -224,7 +224,7 @@ Küpü her fizik karesinde 6 m/s ile `move_toward` kullanarak en çok 10 sn boyu
 ### Demo klasöründeki diğer dosyalar (bağlam için okundu)
 - `cubes.kumi.json` — `cubes.luau`'nun Kumi graf kaynağı (`start`, `forRange`, `room.state.set`... gibi node'lar).
 - `cube.tscn`, `main.tscn`, `test/hero.tscn` — yukarıda anlatılan sahneler. Hero, kapsül (yarıçap 0.4, yükseklik 1.8) olan bir CharacterBody3D ve `max_speed = 6.0` olan bir `AnsekaiSync`'tir.
-- `project.godot` — ad "Ansekai Demo", ana sahne `res://main.tscn`, Godot 4.7 özellik bayrağı.
+- `project.godot` — ad "Ansekai Demo", ana sahne `res://main.tscn`, Godot 4.7 özellik bayrağı ve `res://cube.tscn` içeren `ansekai/sync/scenes`: kopyaların üretildiği sahneler.
 - `addons/ansekai/` — demonun kullandığı eklenti kopyası (rehberin ayrı bölümleri).
 - `*.uid` dosyaları — Godot id'leri, elle düzenlenmez.
 
@@ -238,7 +238,7 @@ Küpü her fizik karesinde 6 m/s ile `move_toward` kullanarak en çok 10 sn boyu
 | `GRAVITY` | 22.0 | yerçekimi |
 | `PUSH` | 0.6 | topa verilen itme |
 | `SETTINGS` | `user://cube-party.cfg` | kayıtlı url, anahtar, ad |
-| `max_speed` (cube.tscn) | 11.0 | room'un bir küpün hareket etmesine izin verdiği en yüksek hız |
+| `max_speed` (cube.tscn) | 11.0 | Ansekai 1.18'e kadar olan bir room'un bir küpe izin verdiği en yüksek hız, daha yenilerinde bunu şablon söyler |
 | `max_speed` (hero.tscn) | 6.0 | test hero'su için aynısı |
 | ad sınırı | 16 | `name_edit.max_length` içinde ve Luau `message` işleyicisinde |
 | elmaslar | 6, x/z -17..17, y 0.6 | `cubes.luau` içinde |
@@ -260,8 +260,9 @@ Küpü her fizik karesinde 6 m/s ile `move_toward` kullanarak en çok 10 sn boyu
 - Duvarlar iki kez vardır: yerelde sahnede (küpü durdurur) ve Export Scene ile room'da (room'un denetimi). Birini değiştirirseniz world'ü yeniden yükleyin.
 - Sunucu şablonu `cubes` panelde bulunmalı (`cubes.luau`'nun kopyası) ve Guest girişi açık olmalı, yoksa `play` bir ipucuyla durur.
 - Elmas konumları Luau `vector` olarak yazılır; istemci bunları `Vector3` olarak alır (`on_state`, `value`'yu doğrudan konum olarak kullanır).
-- `max_speed`, yürüme hızı artı zıplama hızının üstünde kalmalıdır, yoksa room küpü geri koyar.
+- Room'un izin verdiği hız, yürüme hızı artı zıplama hızının üstünde kalmalıdır, yoksa room küpü geri koyar. Bu hız odanın şablonundadır, `max_speed` yalnızca Ansekai 1.18'e kadar olan sunucularda geçerlidir.
 - `stop` küpü serbest bırakır; `AnsekaiSync` çocuğu onu room'dan kaldırır.
+- Yeni bir senkron sahne proje ayarlarında listelenmeli ya da kaydedilmelidir (register), yoksa diğer oyuncular hiçbir şey görmez ve log uyarır.
 - Testler: `e2e.gd`, oyunda test içeriğinin yayımlanmış olmasını gerektirir (tr metinleri, `shop.gems = 120`); `exported`, world sürümünün 1 olmasını bekler (yeni bir oyun). `party.gd play`, oyunda Cube Arena world'ünün ve cubes şablonunun bulunmasını bekler.
 - `fail()` yalnızca çıkar; çağıranlar hemen ardından `return` etmelidir, yoksa test devam eder.
 - Kare tabanlı beklemeler `Engine.max_fps = 60`'a bağlıdır; daha yavaş çalışmak zaman aşımına yol açabilir.
@@ -269,7 +270,7 @@ Küpü her fizik karesinde 6 m/s ile `move_toward` kullanarak en çok 10 sn boyu
 ## Nasıl değiştirilir
 
 1. Yeni bir elmas kuralı ya da yeni bir puan kaynağı eklemek için: panelde Kumi graftı `cubes.kumi.json`'u değiştirin, `cubes.luau`'yu yeniden üretmek için kaydedin; yeni bir durum anahtarı yazıyorsa onu `main.gd` içinde `on_state`'te okuyun.
-2. Küpleri hızlandırmak için: `main.gd` içinde `SPEED`'i ve `cube.tscn` içindeki `AnsekaiSync`'in `max_speed`'ini yükseltin (max_speed, hız artı zıplamanın üstünde kalsın).
+2. Küpleri hızlandırmak için: `main.gd` içinde `SPEED`'i ve odanın şablonunda `res://cube.tscn`'in hızını yükseltin (hız artı zıplamanın üstünde kalsın), Ansekai 1.18'e kadar olan sunucular için `cube.tscn` içindeki `max_speed`'i de.
 3. Arena boyutunu değiştirmek için: `main.tscn` içindeki şekilleri düzenleyin, world'ü yeniden dışa aktarın (`AnsekaiWorldExport.export_scene`, yükleme), graftaki elmas aralığını, `build_world` içindeki köşe kulelerini ve `test/party.gd` içindeki `19.75` denetimlerini değiştirin.
 4. Eklenti testine yeni bir test adımı eklemek için: `test/e2e.gd` içinde `run`'a, hatada `return fail(...)` ile biten bir blok ekleyin; world testleri için `held` gibi bir fonksiyon ekleyin ve onu `worlds.size()` denetimlerinden çağırın.
 5. HUD'da daha fazla şey göstermek için: node'u `build_ui` içine ekleyin, `update_board` ya da `_process` içinde doldurun.

@@ -6,7 +6,7 @@
 
 The demo is a tiny multiplayer game called Cube Party. Every player is a cube in one square arena. The server drops 6 gems. The first cube to stand on a gem scores. A ball is moved by the server and cubes can push it.
 
-It has two jobs. First, it shows how to use the plugin in a real game. Second, it holds two test scripts (`test/e2e.gd`, `test/party.gd`) that the backend end to end tests run against a real server.
+It has two jobs. First, it shows how to use the plugin in a real game. Second, it holds two test scripts (`test/e2e.gd`, `test/party.gd`) that the backend end to end tests run against a real server, and one (`test/local.gd`) that needs no server.
 
 ## Where it sits in the system
 
@@ -30,8 +30,10 @@ tests (e2e.gd, party.gd) --same plugin--> real server (started by native.py)
 | `main.gd` | the whole game: arena, UI, joining, input, camera | [part 1](part-1.md#maingd--the-whole-game-main-node-of-maintscn) |
 | `test/e2e.gd` | the plugin against a real server | [part 1](part-1.md#teste2egd--the-plugin-against-a-real-server) |
 | `test/party.gd` | plays Cube Party against a real server | [part 1](part-1.md#testpartygd--plays-cube-party-against-a-real-server) |
+| `test/local.gd` | what the plugin decides without a server | [part 2](part-2.md#testlocalgd--what-the-plugin-decides-by-itself) |
 | `main.tscn`, `cube.tscn`, `test/hero.tscn`, `project.godot` | scenes and project settings | [part 1](part-1.md#other-files-in-the-demo-folder-read-for-context) |
-| `addons/ansekai/` | the plugin copy used by the demo | guide module `godot-src` |
+| `addons/ansekai/*.gd`, `sync/`, `world/` | the scripts of the plugin: the editor menu, synced bodies, worlds, the deploy key | [part 2](part-2.md) |
+| `addons/ansekai/bin/` | the library, built from `src` | guide module `godot-src` |
 | `*.uid` | Godot ids, not edited by hand | - |
 
 Constants and limits: [part 1](part-1.md#settings-constants-and-limits). Pitfalls: [part 1](part-1.md#things-that-bite). Recipes: [part 1](part-1.md#how-to-change-it). Full design: [ARCHITECTURE.md](../../../demo/ARCHITECTURE.md).
@@ -41,7 +43,7 @@ Constants and limits: [part 1](part-1.md#settings-constants-and-limits). Pitfall
 - Room: a running game session on the server. The client joins it with `ansekai.join(room_id)`.
 - Room state: key to value data the room writes (`gems/<i>`, `players/<id>`); clients get it in the `state_changed` signal.
 - Template: the room's script type in the panel, here `"cubes"`.
-- `AnsekaiSync`: a node on a body that sends its position to the room, and makes copies for other players using its `prefab`. `max_speed` is the most the room accepts.
+- `AnsekaiSync`: a node on a body that sends its position to the room, and makes copies for other players using its `prefab`, a scene the game listed. How fast it may go is set in the template of the room; `max_speed` only counts on servers up to Ansekai 1.18.
 - World: the still bodies (floor, walls) exported with `AnsekaiWorldExport` and uploaded, so the room can check moves. The wall check exists twice: in the scene and in the room.
 - Kumi: generates `cubes.luau`; never edit it by hand.
 - Guest: a quick account made by `ansekai.guest()`.

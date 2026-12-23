@@ -101,23 +101,35 @@ func _process(delta):
 
 ## Worlds and synced bodies
 
-A room can check where players go. Turn the plugin on in **Project › Project Settings › Plugins**, open a level and choose **Project › Tools › Ansekai: Export Scene...**: every `CollisionShape3D` of a `StaticBody3D` goes to **Worlds** of the game, boxes, spheres, capsules, cylinders, convex and concave shapes and heightmaps. It needs the id of the game and a deploy key of it that writes, from **Settings › Deploy keys** in the panel; the key stays in the metadata of the editor under `.godot`, never in a file of the project. A node in the group `ansekai_ignore` is left out with everything under it. The world is locked in the panel and the next export of the same name is its next version. Pick it in the **World** card of a room template and publish.
+A room can check where players go. Turn the plugin on in **Project › Project Settings › Plugins**, open a level and choose **Project › Tools › Ansekai: Export Scene...**: every `CollisionShape3D` of a `StaticBody3D` goes to **Worlds** of the game, boxes, spheres, capsules, cylinders, convex and concave shapes and heightmaps. It needs the id of the game and a deploy key of it that writes, from **Settings › Deploy keys** in the panel; the key stays on your machine beside the settings of the editor, in `ansekai/deploy_keys.cfg` that only your user reads, never in a file of the project. The world goes to the home of the game, over HTTPS whenever the server is. A node in the group `ansekai_ignore` is left out with everything under it. The world is locked in the panel and the next export of the same name is its next version. Pick it in the **World** card of a room template and publish.
 
-Put an **AnsekaiSync** node under the body of a scene a player makes while the game runs, like its character, and that body is the same in every client of the room without a line of code. Once a client of the game joined a room, the node tells the room about the body and sends where it is every frame; the other clients make the same scene and move it smoothly a little behind the room. In a room with a world the server checks every move with the first `CollisionShape3D` of the body, a capsule, a cylinder, a sphere or a box: a way through a wall, a place inside one, too much speed or a jump is taken back, the body is put where the server last accepted it and the code of the room hears a `cheat` with how suspicious the player is.
+Put an **AnsekaiSync** node under the body of a scene a player makes while the game runs, like its character, and that body is the same in every client of the room without a line of code. Once a client of the game joined a room, the node tells the room about the body and sends where it is every frame; the other clients make the same scene and move it smoothly a little behind the room.
+
+They only make scenes your game listed, whatever another player names. Add each one, like `res://hero.tscn`, to **Project › Project Settings › Ansekai › Sync › Scenes**, the list is there once the plugin is on, or register it in code before joining a room:
+
+```gdscript
+func _ready():
+	AnsekaiSync.register("res://hero.tscn")   # or a PackedScene
+```
+
+A scene that is missing in the list is named in the log, with the way to add it.
+
+In a room with a world the server checks every move: a way through a wall, a place inside one, too much speed or a jump is taken back, the body is put where the server last accepted it and the code of the room hears a `cheat` with how suspicious the player is. What it checks with is set in the panel: the template of the room has the shape, the speed, the step and the skin for the path of each scene. A server up to Ansekai 1.18 takes them from the node and the first `CollisionShape3D` of the body, a capsule, a cylinder, a sphere or a box.
 
 | AnsekaiSync | |
 | --- | --- |
 | `prefab` | The scene other clients make, the one the body is the root of when it is empty |
-| `max_speed` | Meters a second at most, 0 checks no speed |
-| `step` and `skin` | Stairs as high as the step and a wall as close as the skin are no hit |
+| `max_speed` | Up to Ansekai 1.18: meters a second at most, 0 checks no speed. The template of the room decides on newer servers |
+| `step` and `skin` | Up to Ansekai 1.18: stairs as high as the step and a wall as close as the skin are no hit. The template of the room decides on newer servers |
 | `only_mine` | Turned off on the copies of others, like the script that reads the keys or a camera |
 | `client` | The client whose rooms it goes to, the first `AnsekaiClient` of the game when empty |
 | `authority`, `key` | PLAYER for what a player makes, SERVER for a body of the level; Export Scene gives a body of the server its key |
 | `data`, `corrected` | JSON the copies get, and the signal of the moment the room put the body back |
+| `AnsekaiSync.register(scene)` | Lets copies of a scene be made, like the list in the project settings |
 
 A body placed in the level that every client shares, like a ball, a crate or a door, gets an **AnsekaiSync** with the `authority` **SERVER**. Export Scene gives it a `key` and sends it with the world as an object that moves: dynamic for a `RigidBody3D` that isn't frozen, kinematic otherwise, so the code of the room moves it like a door with `ansekai.room.world:object(key):moveTo`. In a room the server moves it with physics and every client draws it. A player whose body touches a dynamic one holds it for a while: the `RigidBody3D` moves with the physics of Godot at once on that client, the server checks those moves like any other, and a second after the last touch the server moves it again. `is_held()` says when this player holds it, `AnsekaiRoom` has the signal `sync_authority`.
 
-The autoload `AnsekaiSyncRooms`, which the plugin adds, makes the copies of others, also in a client that has no synced body of its own. A copy is made only from a scene of the game with an **AnsekaiSync** in it. Synced bodies need the binary format of rooms, the default of `join`. `AnsekaiRoom` has the same as calls, `sync_spawn`, `sync_move`, `sync_sample`, `sync_despawn` and `sync_objects`, with the signals `sync_spawned`, `sync_despawned` and `sync_corrected`.
+The autoload `AnsekaiSyncRooms`, which the plugin adds, makes the copies of others, also in a client that has no synced body of its own. A copy is made only from a listed scene with an **AnsekaiSync** in it. Synced bodies need the binary format of rooms, the default of `join`. `AnsekaiRoom` has the same as calls, `sync_spawn`, `sync_move`, `sync_sample`, `sync_despawn` and `sync_objects`, with the signals `sync_spawned`, `sync_despawned` and `sync_corrected`.
 
 ## The demo: Cube Party
 
@@ -132,7 +144,7 @@ The autoload `AnsekaiSyncRooms`, which the plugin adds, makes the copies of othe
 
 1. In the panel, turn on **Guest** in **Auth** of the game.
 2. In **Rooms**, create a template called `cubes`, paste `cubes.luau` and switch the editor to **Kumi**, it draws the graph. Set the tick rate to 16, turn on **Players can open rooms** and **Close when it stays empty**.
-3. Open `demo` in Godot, open `main.tscn` and choose **Project › Tools › Ansekai: Export Scene...** with a deploy key that writes. In the **World** card of the `cubes` template pick the world, then publish the template. Without a world the cubes still play, but nothing checks the walls and there is no ball.
+3. Open `demo` in Godot, open `main.tscn` and choose **Project › Tools › Ansekai: Export Scene...** with a deploy key that writes. In the **World** card of the `cubes` template pick the world, then publish the template. Without a world the cubes still play, but nothing checks the walls and there is no ball. In the synced objects of the template, give `res://cube.tscn` a box of 1 x 1 x 1 with its center at 0, 0.5, 0 and 11 meters a second.
 4. Optionally add `gems` as a **Server** key in **Player Data**, so only the room counts gems.
 5. Build the plugin, select the Main node and put the game key of your game in it, then run. Open it twice, or on two machines, and both cubes are in the same arena.
 
@@ -144,7 +156,7 @@ On macOS a downloaded library may be held back as unsigned the first time: run `
 
 ## Build
 
-The plugin is built with CMake, godot-cpp and the native SDK come by themselves: next to it when this repository sits in `SDKs/godot` of Ansekai, from `ANSEKAI_NATIVE_DIR` when that names a checkout of [Ansekai-Native](https://github.com/ansekaihq/Ansekai-Native), or from GitHub. On a Mac with Xcode:
+The plugin is built with CMake, godot-cpp and the native SDK come by themselves: next to it when this repository sits in `SDKs/godot` of Ansekai, from `ANSEKAI_NATIVE_DIR` when that names a checkout of [Ansekai-Native](https://github.com/ansekaihq/Ansekai-Native), or from GitHub at the commit `CMakeLists.txt` names. On a Mac with Xcode:
 
 ```sh
 brew install cmake ninja
@@ -173,7 +185,7 @@ That puts `libansekai.windows.template_debug.x86_64.dll` and the release one in 
 
 A game copies `demo/addons/ansekai` into its own project. The library exports only the entry Godot calls, the Mbed TLS inside never meets the one of Godot.
 
-`demo/test/e2e.gd` runs the plugin against a real server without a screen, the end to end tests of the backend run it when `ANSEKAI_E2E_GODOT` names a Godot.
+`demo/test/e2e.gd` runs the plugin against a real server without a screen, the end to end tests of the backend run it when `ANSEKAI_E2E_GODOT` names a Godot. `demo/test/local.gd` needs no server: `godot --headless --path demo --script res://test/local.gd` prints `ok`.
 
 ## Documentation
 

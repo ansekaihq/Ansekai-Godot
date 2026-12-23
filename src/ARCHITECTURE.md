@@ -93,7 +93,7 @@ SDK text --JSON.parse_string--> wire::in (whole float -> int, {"$v":[3 numbers]}
 
 - Trusts: the native SDK for TLS, tokens and the session file; JSON that the SDK hands over.
 - Checks: `AnsekaiTimeline::push` ignores arrays shorter than `count` (no read past the end); `wire::in` converts `$v` only for arrays of exactly 3 numbers; `native()` passes empty `storage_path` and `ca_pem` as null.
-- `insecure_tls` skips the certificate check; per the SDK header it works only for localhost and 127.x hosts.
+- `insecure_tls` skips the certificate check; per the SDK header it works only for this machine: localhost, 127.x and ::1.
 - The library exports only `ansekai_library_init` (`exports.map`, `exports.txt`), so the Mbed TLS in the plugin never meets the one Godot has.
 - The server decides about movement (anti-cheat); the plugin only forwards and applies `sync_corrected`.
 - `game_key` is a client key, not a secret deploy key (unclear: exact rights are defined by the server).
@@ -110,8 +110,9 @@ SDK text --JSON.parse_string--> wire::in (whole float -> int, {"$v":[3 numbers]}
 
 - No C++ unit tests in this module (unclear: none found in the repo).
 - `demo/test/e2e.gd`: headless Godot script against a real server; runs the plugin end to end. Used by the backend end-to-end tests.
+- `demo/test/local.gd`: the scripts of the plugin without a server: the list of synced scenes, the address a world goes to, the file of the deploy key.
 - `demo/test/party.gd`: runs the demo (Cube Party) against a real server: `export` sends the arena as a world, `play` plays as a guest.
-- `.github/workflows/build.yml`: builds Linux x86_64/arm64, Windows, macOS, Android arm64, iOS arm64 and packs the addon.
+- `.github/workflows/build.yml`: builds Linux x86_64/arm64, Windows, macOS, Android arm64, iOS arm64 and packs the addon. Its actions are named by their commit; only the job `release`, on a tag, may write, and it runs nothing of the repository.
 
 ## How to add or change
 

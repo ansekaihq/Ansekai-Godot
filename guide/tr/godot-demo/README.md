@@ -6,7 +6,7 @@
 
 Demo, Cube Party adlı küçük bir çok oyunculu oyundur. Her oyuncu kare bir arenada bir küptür. Sunucu 6 mücevher (gem) bırakır. Bir mücevherin üstünde duran ilk küp puan alır. Topu sunucu hareket ettirir, küpler topu itebilir.
 
-İki işi var. Birincisi, eklentinin gerçek bir oyunda nasıl kullanıldığını göstermek. İkincisi, backend'in uçtan uca testlerinin gerçek sunucuya karşı çalıştırdığı iki test betiğini (`test/e2e.gd`, `test/party.gd`) taşımak.
+İki işi var. Birincisi, eklentinin gerçek bir oyunda nasıl kullanıldığını göstermek. İkincisi, backend'in uçtan uca testlerinin gerçek sunucuya karşı çalıştırdığı iki test betiğini (`test/e2e.gd`, `test/party.gd`) ve sunucu istemeyen bir tanesini (`test/local.gd`) taşımak.
 
 ## Sistemde nerede durur
 
@@ -30,8 +30,10 @@ testler (e2e.gd, party.gd) --aynı eklenti--> gerçek sunucu (native.py başlat�
 | `main.gd` | oyunun tamamı: arena, arayüz, katılma, girdi, kamera | [bölüm 1](part-1.md#maingd--oyunun-tamamı-maintscn-içindeki-main-nodeu) |
 | `test/e2e.gd` | eklenti, gerçek sunucuya karşı | [bölüm 1](part-1.md#teste2egd--eklenti-gerçek-bir-sunucuya-karşı) |
 | `test/party.gd` | Cube Party'yi gerçek sunucuya karşı oynar | [bölüm 1](part-1.md#testpartygd--cube-partyyi-gerçek-bir-sunucuya-karşı-oynar) |
+| `test/local.gd` | eklentinin sunucusuz karar verdikleri | [bölüm 2](part-2.md#testlocalgd--eklentinin-kendi-başına-karar-verdikleri) |
 | `main.tscn`, `cube.tscn`, `test/hero.tscn`, `project.godot` | sahneler ve proje ayarları | [bölüm 1](part-1.md#demo-klasöründeki-diğer-dosyalar-bağlam-için-okundu) |
-| `addons/ansekai/` | demonun kullandığı eklenti kopyası | rehber modülü `godot-src` |
+| `addons/ansekai/*.gd`, `sync/`, `world/` | eklentinin betikleri: editör menüsü, senkron gövdeler, world'ler, deploy key | [bölüm 2](part-2.md) |
+| `addons/ansekai/bin/` | `src`'den derlenen kütüphane | rehber modülü `godot-src` |
 | `*.uid` | Godot kimlikleri, elle düzenlenmez | - |
 
 Sabitler ve sınırlar: [bölüm 1](part-1.md#ayarlar-sabitler-ve-sınırlar). Tuzaklar: [bölüm 1](part-1.md#isıran-şeyler-dikkat-edilecekler). Tarifler: [bölüm 1](part-1.md#nasıl-değiştirilir). Tüm tasarım: [ARCHITECTURE.tr.md](../../../demo/ARCHITECTURE.tr.md).
@@ -41,7 +43,7 @@ Sabitler ve sınırlar: [bölüm 1](part-1.md#ayarlar-sabitler-ve-sınırlar). T
 - Room: sunucuda çalışan oyun oturumu. İstemci `ansekai.join(room_id)` ile katılır.
 - Room state: room'un yazdığı anahtar-değer verisi (`gems/<i>`, `players/<id>`); istemci bunu `state_changed` sinyalinde alır.
 - Template (şablon): panelde room'un betik türü, burada `"cubes"`.
-- `AnsekaiSync`: bir gövdeye konan, konumunu room'a gönderen ve `prefab` ile diğer oyuncular için kopya üreten node. `max_speed`, room'un kabul ettiği en yüksek hızdır.
+- `AnsekaiSync`: bir gövdeye konan, konumunu room'a gönderen ve oyunun listelediği bir sahne olan `prefab` ile diğer oyuncular için kopya üreten node. Ne kadar hızlı gidebileceği odanın şablonunda ayarlanır; `max_speed` yalnızca Ansekai 1.18'e kadar olan sunucularda geçerlidir.
 - World (dünya): `AnsekaiWorldExport` ile dışa aktarılıp yüklenen sabit gövdeler (zemin, duvar); room hareketleri bununla denetler. Duvar denetimi iki yerde vardır: sahnede ve room'da.
 - Kumi: `cubes.luau`'yu üretir; elle düzenlenmez.
 - Guest (misafir): `ansekai.guest()` ile açılan hızlı hesap.

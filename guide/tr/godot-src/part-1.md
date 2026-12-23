@@ -53,13 +53,13 @@ Proje `ansekai_godot` (C ve C++, CMake 3.24 veya daha yeni). godot-cpp'yi indiri
 Visual Studio C çalışma zamanı (runtime) seçim kipini belirler; böylece godot-cpp ve Mbed TLS (eski bir CMake ister) aynı çalışma zamanını kullanır.
 
 #### `godot_cpp` (FetchContent)
-godot-cpp'yi GitHub'dan `godot-4.5-stable` etiketiyle (tag), sığ (shallow) olarak alır. Yorum satırı, 4.5 üzerinde derlenen bir eklentinin 4.5 ve sonraki Godot sürümlerinde çalıştığını söyler. `GODOTCPP_SYSTEM_HEADERS` zorla ON yapılır, böylece godot-cpp başlıklarının uyarıları görünmez.
+godot-cpp'yi GitHub'dan `godot-4.5-stable` etiketinin (tag) commit'iyle alır. Bir etiket yer değiştirebilir, bir commit değiştiremez; commit bütün geçmişi ister, bu yüzden klon sığ (shallow) değildir. Yorum satırı, 4.5 üzerinde derlenen bir eklentinin 4.5 ve sonraki Godot sürümlerinde çalıştığını söyler. `GODOTCPP_SYSTEM_HEADERS` zorla ON yapılır, böylece godot-cpp başlıklarının uyarıları görünmez.
 
 #### Native SDK seçenekleri
 - `ANSEKAI_SHARED` zorla OFF: SDK statiktir, eklentinin içindedir.
 - `ANSEKAI_EXAMPLES` zorla OFF: örnek program yoktur.
 - `ANSEKAI_NATIVE_DIR` (yol türünde cache değişkeni, varsayılan boş): Ansekai-Native'in bir checkout'u. Boşsa ve bu klasörün yanında `../native/CMakeLists.txt` varsa o kullanılır.
-- `ANSEKAI_NATIVE_REF` (varsayılan `main`): yerel checkout bulunamazsa `https://github.com/ansekaihq/Ansekai-Native` adresinden alınan dal (branch) veya etiket.
+- `ANSEKAI_NATIVE_REF` (varsayılanı bir commit, sürümü yorumda yazar): yerel checkout bulunamazsa `https://github.com/ansekaihq/Ansekai-Native` adresinden alınan commit. Workflow da aynı satırı okur, yani native SDK'yı yükseltmek buradaki tek değişikliktir.
 Hiçbir dizin bilinmiyorsa `FetchContent` kullanılır; aksi halde `add_subdirectory(${ANSEKAI_NATIVE_DIR} native)` çalışır.
 
 #### Hedef `ansekai_godot`
@@ -201,7 +201,7 @@ Bir aboneliği kaldırır: tanıtıcısını `subscriptions_` içinde bulur, cli
 - `set_storage_path` / `get_storage_path`: oturumun tutulduğu dosya; varsayılan `user://ansekai.json`. Boş, kaydetme demektir ki kaydedilmez.
 - `set_timeout_ms` / `get_timeout_ms`: varsayılan 10000.
 - `set_ca_pem` / `get_ca_pem`: PEM biçiminde ek güvenilir CA sertifikaları (inspector'da çok satırlı).
-- `set_insecure_tls` / `get_insecure_tls`: sertifika kontrolünü atlar, yalnızca yerel testler için. SDK başlığına göre yalnızca localhost ve 127.x adreslerinde çalışır; diğer adresler her zaman denetlenir.
+- `set_insecure_tls` / `get_insecure_tls`: sertifika kontrolünü atlar, yalnızca yerel testler için. SDK başlığına göre yalnızca bu makine için, localhost, 127.x ve ::1, çalışır; diğer adresler her zaman denetlenir.
 - `set_threads` / `get_threads`: aynı anda ağda bekleyebilen çağrı sayısı; 0 veya daha küçük değerler 3 olur; inspector aralığı 1 ile 32 (setter'ın kendisi üst sınır koymaz).
 Hepsi "ilk çağrı client'ı ürettiğinde okunur".
 
@@ -335,7 +335,7 @@ joined false, ended true, `others_` temizlenir.
 `joined` olayından oda bitene ya da bu oyuncu ayrılana kadar true; ve bittikten sonra (ended için) true.
 
 #### `sync_spawn(options)`
-Odada bu oyuncunun bir nesnesini oluşturur ve diğerlerine bildirir. İkili biçim gerekir. Seçenekler (hepsi isteğe bağlı): `shape` ("capsule" varsayılan, "sphere", "box"), `radius`, `height`, `max_speed`, `step`, `skin` (float'lar, SDK varsayılanları `ansekai_sync_options_init` içindedir), `size` (box için Vector3), `center`, `position` (Vector3), `rotation` (Quaternion olmalıdır, diğer türler yok sayılır; `size`, `center` ve `position` Vector3 olmalıdır), `prefab` (bir string, örneğin bir sahne yolu, diğer oyuncular onu çizmek için kullanır), `data` (herhangi bir değer, JSON olarak gönderilir). String'ler lambda içine kopyalanır, böylece canlı kalırlar; lambda `made.prefab` ve `made.data` değerlerini `ansekai_sync_spawn`'dan hemen önce ayarlar (SDK, dönerken onları kopyalar). Done sonucunun gövdesinde nesne numarası vardır (başlık örneğinde `made.body.object`). Ayrılmışsa: `room_not_found`.
+Odada bu oyuncunun bir nesnesini oluşturur ve diğerlerine bildirir. İkili biçim gerekir. Seçenekler (hepsi isteğe bağlı): `shape` ("capsule" varsayılan, "sphere", "box"), `radius`, `height`, `max_speed`, `step`, `skin` (float'lar, SDK varsayılanları `ansekai_sync_options_init` içindedir; `shape` ile `skin` arası, `size` ve `center` yalnızca Ansekai 1.18'e kadar olan sunucularda geçerlidir, daha yenileri odanın şablonuyla denetler), `size` (box için Vector3), `center`, `position` (Vector3), `rotation` (Quaternion olmalıdır, diğer türler yok sayılır; `size`, `center` ve `position` Vector3 olmalıdır), `prefab` (bir string, örneğin bir sahne yolu, diğer oyuncular onu çizmek için kullanır), `data` (herhangi bir değer, JSON olarak gönderilir). String'ler lambda içine kopyalanır, böylece canlı kalırlar; lambda `made.prefab` ve `made.data` değerlerini `ansekai_sync_spawn`'dan hemen önce ayarlar (SDK, dönerken onları kopyalar). Done sonucunun gövdesinde nesne numarası vardır (başlık örneğinde `made.body.object`). Ayrılmışsa: `room_not_found`.
 
 #### `sync_despawn(object)`
 Kendi nesnelerinden birini kaldırır; diğerleri `sync_despawned` alır. Ayrılmışsa: `room_not_found`.
@@ -412,8 +412,8 @@ Statik `create`, `push`, `sample`, `clear` metotlarını bağlar. Sinyal yok.
 
 | Ad | Değer | Anlam |
 |---|---|---|
-| godot-cpp tag | `godot-4.5-stable` | API seviyesi; 4.5 ve sonrasında çalışır |
-| `ANSEKAI_NATIVE_REF` | `main` | İndirilirse Ansekai-Native dalı/etiketi |
+| godot-cpp | `godot-4.5-stable` commit'i | API seviyesi; 4.5 ve sonrasında çalışır |
+| `ANSEKAI_NATIVE_REF` | bir commit | İndirilirse Ansekai-Native commit'i |
 | `ANSEKAI_NATIVE_DIR` | boş, ya da varsa `../native` | Yerel native SDK checkout'u |
 | `ANSEKAI_SHARED`, `ANSEKAI_EXAMPLES` | OFF | SDK statik derlenir, örnek yok |
 | CXX_STANDARD | 17 | Eklentinin dil seviyesi |

@@ -265,7 +265,9 @@ func synced(template: String) -> bool:
 		fail("sync_despawn", theirs.sync_objects())
 		return false
 
-	# The node: a hero of this player, its copy made by the other one from the same scene
+	# The node: a hero of this player, its copy made by the other one from the same scene, which the game has to list
+	AnsekaiSync.register("res://test/hero.tscn")
+
 	var hero: CharacterBody3D = load("res://test/hero.tscn").instantiate()
 	var sync: AnsekaiSync = hero.get_node("AnsekaiSync")
 

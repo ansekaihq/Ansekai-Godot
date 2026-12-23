@@ -53,13 +53,13 @@ Project `ansekai_godot` (C and C++, CMake 3.24 or newer). It fetches godot-cpp, 
 Chooses the Visual Studio C runtime selection mode, so godot-cpp and Mbed TLS (which asks for an old CMake) use the same runtime.
 
 #### `godot_cpp` (FetchContent)
-Takes godot-cpp from GitHub at tag `godot-4.5-stable`, shallow. Comment says an extension built on 4.5 runs in 4.5 and later Godots. `GODOTCPP_SYSTEM_HEADERS` is forced ON so warnings of godot-cpp headers do not show.
+Takes godot-cpp from GitHub at the commit of the tag `godot-4.5-stable`. A tag can move, a commit can't; a commit needs the whole history, so the clone isn't shallow. Comment says an extension built on 4.5 runs in 4.5 and later Godots. `GODOTCPP_SYSTEM_HEADERS` is forced ON so warnings of godot-cpp headers do not show.
 
 #### Native SDK options
 - `ANSEKAI_SHARED` forced OFF: the SDK is static, inside the plugin.
 - `ANSEKAI_EXAMPLES` forced OFF: no example programs.
 - `ANSEKAI_NATIVE_DIR` (path cache variable, default empty): a checkout of Ansekai-Native. If empty and `../native/CMakeLists.txt` exists next to this folder, that one is used.
-- `ANSEKAI_NATIVE_REF` (default `main`): branch or tag fetched from `https://github.com/ansekaihq/Ansekai-Native` when no local checkout is found.
+- `ANSEKAI_NATIVE_REF` (a commit by default, with its version in a comment): what is fetched from `https://github.com/ansekaihq/Ansekai-Native` when no local checkout is found. The workflow reads the same line, so raising the native SDK is one change here.
 If no directory is known, `FetchContent` is used; else `add_subdirectory(${ANSEKAI_NATIVE_DIR} native)`.
 
 #### Target `ansekai_godot`
@@ -201,7 +201,7 @@ Removes a subscription: finds its handle in `subscriptions_`, calls `ansekai_uns
 - `set_storage_path` / `get_storage_path`: file where the session is kept; default `user://ansekai.json`. Empty means do not save.
 - `set_timeout_ms` / `get_timeout_ms`: default 10000.
 - `set_ca_pem` / `get_ca_pem`: extra trusted CA certificates in PEM (multiline in the inspector).
-- `set_insecure_tls` / `get_insecure_tls`: skip the certificate check, for local tests only. Per the SDK header it only works for localhost and 127.x hosts; other hosts are always checked.
+- `set_insecure_tls` / `get_insecure_tls`: skip the certificate check, for local tests only. Per the SDK header it only works for this machine, localhost, 127.x and ::1; other hosts are always checked.
 - `set_threads` / `get_threads`: calls that can wait on the network at once; values of 0 or less become 3; inspector range 1 to 32 (the setter itself does not cap).
 All of them are "read when the first call makes the client".
 
@@ -335,7 +335,7 @@ joined false, ended true, clears `others_`.
 True from the `joined` event until the room ends or this player leaves; and once ended.
 
 #### `sync_spawn(options)`
-Makes an object of this player in the room and tells others. Needs the binary format. Options (all optional): `shape` ("capsule" default, "sphere", "box"), `radius`, `height`, `max_speed`, `step`, `skin` (floats, SDK defaults from `ansekai_sync_options_init`), `size` (Vector3 for box), `center`, `position` (Vector3), `rotation` (must be a Quaternion, other types are ignored; `size`, `center` and `position` must be Vector3), `prefab` (a string, for example a scene path, other players use it to draw it), `data` (any value, sent as JSON). Strings are copied into the lambda so they stay alive; the lambda sets `made.prefab` and `made.data` just before `ansekai_sync_spawn` (the SDK copies them when it returns). Done result body has the object number (`made.body.object` in the header example). Detached: `room_not_found`.
+Makes an object of this player in the room and tells others. Needs the binary format. Options (all optional): `shape` ("capsule" default, "sphere", "box"), `radius`, `height`, `max_speed`, `step`, `skin` (floats, SDK defaults from `ansekai_sync_options_init`; from `shape` to `skin`, `size` and `center` they only count on servers up to Ansekai 1.18, newer ones check with the template of the room), `size` (Vector3 for box), `center`, `position` (Vector3), `rotation` (must be a Quaternion, other types are ignored; `size`, `center` and `position` must be Vector3), `prefab` (a string, for example a scene path, other players use it to draw it), `data` (any value, sent as JSON). Strings are copied into the lambda so they stay alive; the lambda sets `made.prefab` and `made.data` just before `ansekai_sync_spawn` (the SDK copies them when it returns). Done result body has the object number (`made.body.object` in the header example). Detached: `room_not_found`.
 
 #### `sync_despawn(object)`
 Takes one of its objects away; others get `sync_despawned`. Detached: `room_not_found`.
@@ -412,8 +412,8 @@ Binds static `create`, `push`, `sample`, `clear`. No signals.
 
 | Name | Value | Meaning |
 |---|---|---|
-| godot-cpp tag | `godot-4.5-stable` | API level; runs in 4.5 and later |
-| `ANSEKAI_NATIVE_REF` | `main` | Branch/tag of Ansekai-Native when fetched |
+| godot-cpp | commit of `godot-4.5-stable` | API level; runs in 4.5 and later |
+| `ANSEKAI_NATIVE_REF` | a commit | The commit of Ansekai-Native when fetched |
 | `ANSEKAI_NATIVE_DIR` | empty, or `../native` if present | Local native SDK checkout |
 | `ANSEKAI_SHARED`, `ANSEKAI_EXAMPLES` | OFF | SDK built static, no examples |
 | CXX_STANDARD | 17 | Plugin language level |

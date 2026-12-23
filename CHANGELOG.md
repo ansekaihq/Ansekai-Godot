@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Sync, **you have to do something**: a copy of the body of another player is only made from a scene your game listed. Add every scene with an `AnsekaiSync` that players make, like the character, to **Project Settings › Ansekai › Sync › Scenes**, or call `AnsekaiSync.register("res://hero.tscn")` before joining a room, in every build. Until then the others don't see that body; the log says which scene is missing and how to add it, also on the client of the player who made it.
+- Sync: the shape, the speed, the step and the skin a room checks a body with come from the template of the room in the panel, for the path of its scene, on servers after Ansekai 1.18. `max_speed`, `step`, `skin` and the `CollisionShape3D` of the node only count on older ones.
+- Sync: a `prefab` the editor wrote as a `uid://` goes to the room as its path.
+- Security: the deploy key of Export Scene moved out of the project, into `ansekai/deploy_keys.cfg` beside the settings of the editor, a file only its user reads. One kept by an older version moves there the next time the dialog opens.
+- Security: with a server over HTTPS a world only goes to a home over HTTPS, `AnsekaiWorldUpload.send` ends with `invalid_url` otherwise, and it follows no redirect.
+- Tests: `demo/test/local.gd` checks the list of scenes, the addresses and the deploy key without a server.
+- CI: the actions, godot-cpp and Ansekai-Native are named by their commit, and only the job of a release may write.
+
 ## 1.4.0
 
 - On Ansekai-Native 1.4.0, with the objects of the world a player holds after a touch.

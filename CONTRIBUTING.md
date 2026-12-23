@@ -23,7 +23,7 @@ The libraries land in `demo/addons/ansekai/bin`. Windows commands are in the REA
 
 ## Test
 
-`demo/test/e2e.gd` runs the plugin against a real server without a screen; the end to end tests of the main Ansekai repo run it when `ANSEKAI_E2E_GODOT` names a Godot binary. Open `demo/` in Godot to play Cube Party by hand with two windows. CI is `.github/workflows/build.yml` (builds every platform, a `v*` tag makes a release).
+`godot --headless --path demo --script res://test/local.gd` checks the scripts of the plugin without a server and prints `ok` (run `--import` once before). `demo/test/e2e.gd` runs the plugin against a real server without a screen; the end to end tests of the main Ansekai repo run it when `ANSEKAI_E2E_GODOT` names a Godot binary. Open `demo/` in Godot to play Cube Party by hand with two windows. CI is `.github/workflows/build.yml` (builds every platform, a `v*` tag makes a release).
 
 ## Code style
 

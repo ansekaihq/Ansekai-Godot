@@ -93,7 +93,7 @@ SDK metni --JSON.parse_string--> wire::in (tam sayı gibi float -> int, {"$v":[3
 
 - Güvendikleri: TLS, token ve oturum dosyası için native SDK; SDK'nın verdiği JSON.
 - Kontrol ettikleri: `AnsekaiTimeline::push`, `count`'tan kısa dizileri yok sayar (sonun ötesini okumaz); `wire::in` `$v`'yi yalnızca tam 3 sayılı dizi için çevirir; `native()` boş `storage_path` ve `ca_pem`'i null olarak verir.
-- `insecure_tls` sertifika kontrolünü atlar; SDK başlığına göre yalnız localhost ve 127.x adreslerinde çalışır.
+- `insecure_tls` sertifika kontrolünü atlar; SDK başlığına göre yalnız bu makine için çalışır: localhost, 127.x ve ::1.
 - Kütüphane sadece `ansekai_library_init`'i dışarı verir (`exports.map`, `exports.txt`); böylece eklentideki Mbed TLS, Godot'nunkiyle karşılaşmaz.
 - Hareket kararını sunucu verir (hile önleme); eklenti sadece iletir ve `sync_corrected`'ı uygular.
 - `game_key` istemci anahtarıdır, gizli deploy anahtarı değildir (unclear: tam yetkileri sunucu belirler).
@@ -110,8 +110,9 @@ SDK metni --JSON.parse_string--> wire::in (tam sayı gibi float -> int, {"$v":[3
 
 - Bu modülde C++ birim testi yok (unclear: repoda bulunamadı).
 - `demo/test/e2e.gd`: gerçek bir sunucuya karşı başsız (headless) Godot betiği; eklentiyi uçtan uca çalıştırır. Backend'in uçtan uca testleri kullanır.
+- `demo/test/local.gd`: eklentinin betikleri, sunucusuz: senkron sahne listesi, bir world'ün gittiği adres, deploy key'in dosyası.
 - `demo/test/party.gd`: demoyu (Cube Party) gerçek sunucuya karşı çalıştırır: `export` arenayı world olarak gönderir, `play` misafir olarak oynar.
-- `.github/workflows/build.yml`: Linux x86_64/arm64, Windows, macOS, Android arm64, iOS arm64 derler ve eklentiyi paketler.
+- `.github/workflows/build.yml`: Linux x86_64/arm64, Windows, macOS, Android arm64, iOS arm64 derler ve eklentiyi paketler. Action'ları commit'leriyle adlandırılır; yalnızca bir etikette çalışan `release` işi yazabilir ve depodan hiçbir şey çalıştırmaz.
 
 ## Nasıl eklenir veya değiştirilir
 

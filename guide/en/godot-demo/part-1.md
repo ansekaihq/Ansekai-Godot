@@ -36,7 +36,7 @@ The two tests are separate Godot scripts (`extends SceneTree`) started with `god
 
 ### `cube.gd` — the cube of one player (own or someone else's copy)
 
-`extends CharacterBody3D`. The scene `cube.tscn` is: a `CharacterBody3D` with this script, a `Shape` (`CollisionShape3D`, box shape lifted 0.5 up) and an `AnsekaiSync` node with `prefab = "res://cube.tscn"` and `max_speed = 11.0`. The `prefab` tells the sync system which scene to instantiate to draw a copy of this cube for other players. The visible body is built in code, so the scene stays tiny.
+`extends CharacterBody3D`. The scene `cube.tscn` is: a `CharacterBody3D` with this script, a `Shape` (`CollisionShape3D`, box shape lifted 0.5 up) and an `AnsekaiSync` node with `prefab = "res://cube.tscn"` and `max_speed = 11.0`. The `prefab` tells the sync system which scene to instantiate to draw a copy of this cube for other players; `project.godot` lists that scene, a scene that is not listed is never made (see [part 2](part-2.md)). The visible body is built in code, so the scene stays tiny.
 
 Variables: `hue` (int, -1 = not painted yet), `label_text` (the name shown), `_last` (position last frame, for the hop), `_clock` (time for the hop animation). `sync` is `@onready var sync: AnsekaiSync = $AnsekaiSync`.
 
@@ -82,7 +82,7 @@ Runs every room tick. For each player: `ansekai.room.sync.position(id)` gives th
 
 - `@export var url` = `"http://127.0.0.1:4000"`: server address. `@export var game_key` = a 32 hex key of the author's local game: replace it with your game key from the SDK page of the panel. In `_ready`, if `url` is not the default, it wins over the saved one; if `game_key` is not empty it wins over the saved one.
 - `TEMPLATE = "cubes"`: the room template name in the panel (same as `cubes.luau`/`cubes.kumi.json`).
-- `SPEED = 6.0` m/s walking; `JUMP = 7.5`; `GRAVITY = 22.0`; `PUSH = 0.6` impulse on the ball. The comment says the sync of `cube.tscn` lets 11 m/s through (`max_speed = 11.0`), jump included, so 6 horizontal plus the vertical speed stays under it.
+- `SPEED = 6.0` m/s walking; `JUMP = 7.5`; `GRAVITY = 22.0`; `PUSH = 0.6` impulse on the ball. The room lets `res://cube.tscn` go 11 m/s, jump included: the template says so, on a server up to Ansekai 1.18 the `max_speed = 11.0` of `cube.tscn`, so 6 horizontal plus the vertical speed stays under it.
 - `SETTINGS = "user://cube-party.cfg"`: a `ConfigFile` with section `play`, keys `url`, `key`, `name`. Every window on the machine shares it.
 
 #### Variables
@@ -184,7 +184,7 @@ Parameter mapping: `worlds` is `[game id, deploy key, template with a world, tem
 Builds a scene in code: StaticBody3D `Floor` (60x1x60 at y -0.5), `Wall` (1x6x20 at x 5), `Hidden` (in group `ansekai_ignore`, so it is skipped), a hero scene (`test/hero.tscn`, a CharacterBody3D, must be left out of the world), and a server ball. Calls `AnsekaiWorldExport.export_scene(scene, "Arena")` and expects `bodies == 2`, `objects == 1`, `keys_given == 1`, and that the ball got a 12-character key. Parses the file bytes: the header has a u32 at offset 8 giving the JSON length, the JSON starts at byte 12; the first object must have the same key, `motion == "dynamic"`, `shape.type == "sphere"`. Then `AnsekaiWorldUpload.send(root, url, game_id, deploy_key, "Godot Arena", bytes)` must be ok with `version == 1`, `world.bodies == 2`, `world.engine == "godot"`. A second upload with a wrong deploy key (`ansekai_dk_wrong`) must fail with status 401. Frees the scene. Note: `version == 1` means the game must have no world with that name before.
 
 #### `synced(template) -> bool` (async)
-Two players in one room with a world. Makes a second `AnsekaiClient` (`other`) as a guest, creates a room with `rooms.create`, both join (waits with `until`). Calls: `mine.sync_spawn({prefab:"Crate", data, shape:"box", size, center})`; the other must see it in `sync_objects()` with the same prefab/data and a Quaternion `rotation`; `sync_despawn` removes it for the other. Then a hero (`hero.tscn`, `max_speed = 6`) with `sync.client = ansekai` and data name "Godot": its copy must appear for the other client (a CharacterBody3D in the tree that is not the hero), and `is_mine()` false, data name kept. It walks the hero to x = 4 at 4.5 m/s (wall near face at 4.5) and the copy must follow within 0.05. Then walks toward x = 7 (through the wall) at 6 m/s for 2 s: `sync.corrected` must fire and the hero must be at x < 4.5 (the room puts it back). If `corrected` has not fired after those 2 s, the hero stands still for up to 5 more s (a `walk` with speed 0) to give the room time to correct it. Last, `hero.free()` and the copy must go away.
+Two players in one room with a world. Makes a second `AnsekaiClient` (`other`) as a guest, creates a room with `rooms.create`, both join (waits with `until`). Calls: `mine.sync_spawn({prefab:"Crate", data, shape:"box", size, center})`; the other must see it in `sync_objects()` with the same prefab/data and a Quaternion `rotation`; `sync_despawn` removes it for the other. Then `AnsekaiSync.register("res://test/hero.tscn")` and a hero (`hero.tscn`, `max_speed = 6`) with `sync.client = ansekai` and data name "Godot": its copy must appear for the other client (a CharacterBody3D in the tree that is not the hero), and `is_mine()` false, data name kept. It walks the hero to x = 4 at 4.5 m/s (wall near face at 4.5) and the copy must follow within 0.05. Then walks toward x = 7 (through the wall) at 6 m/s for 2 s: `sync.corrected` must fire and the hero must be at x < 4.5 (the room puts it back). If `corrected` has not fired after those 2 s, the hero stands still for up to 5 more s (a `walk` with speed 0) to give the room time to correct it. Last, `hero.free()` and the copy must go away.
 
 #### `ball_scene(key: String, at: Vector3) -> RigidBody3D`
 Makes a `RigidBody3D` named `Ball` with a sphere (radius 0.5) and an `AnsekaiSync` named `AnsekaiSync` with `authority = AnsekaiSync.Authority.SERVER`, the given key and `client = ansekai`. Used by `exported` (empty key, so one is generated) and `held`.
@@ -224,7 +224,7 @@ Moves the cube by `move_toward` each physics frame at 6 m/s for at most 10 s, un
 ### Other files in the demo folder (read for context)
 - `cubes.kumi.json` — the Kumi graph source of `cubes.luau` (nodes like `start`, `forRange`, `room.state.set`...).
 - `cube.tscn`, `main.tscn`, `test/hero.tscn` — scenes described above. The hero is a CharacterBody3D with a capsule (radius 0.4, height 1.8) and an `AnsekaiSync` with `max_speed = 6.0`.
-- `project.godot` — name "Ansekai Demo", main scene `res://main.tscn`, Godot 4.7 feature flag.
+- `project.godot` — name "Ansekai Demo", main scene `res://main.tscn`, Godot 4.7 feature flag, and `ansekai/sync/scenes` with `res://cube.tscn`: the scenes copies are made from.
 - `addons/ansekai/` — the plugin copy used by the demo (separate parts of the guide).
 - `*.uid` files — Godot ids, not edited by hand.
 
@@ -238,7 +238,7 @@ Moves the cube by `move_toward` each physics frame at 6 m/s for at most 10 s, un
 | `GRAVITY` | 22.0 | gravity |
 | `PUSH` | 0.6 | impulse on the ball |
 | `SETTINGS` | `user://cube-party.cfg` | saved url, key, name |
-| `max_speed` (cube.tscn) | 11.0 | the most the room lets a cube move |
+| `max_speed` (cube.tscn) | 11.0 | the most a room up to Ansekai 1.18 lets a cube move, the template says it on newer ones |
 | `max_speed` (hero.tscn) | 6.0 | same for the test hero |
 | name limit | 16 | in `name_edit.max_length` and in the Luau `message` handler |
 | gems | 6, x/z -17..17, y 0.6 | in `cubes.luau` |
@@ -260,8 +260,9 @@ Moves the cube by `move_toward` each physics frame at 6 m/s for at most 10 s, un
 - The walls exist twice: locally in the scene (stops the cube) and in the room via Export Scene (the room's check). If you change one, upload the world again.
 - The server template `cubes` must exist in the panel (copy of `cubes.luau`), and Guest login must be on, or `play` stops with a hint.
 - Gem positions are written as Luau `vector`; the client receives them as `Vector3` (`on_state` uses `value` as a position directly).
-- `max_speed` must stay above walk speed plus jump speed or the room will put the cube back.
+- The speed the room allows must stay above walk speed plus jump speed or the room will put the cube back. It is in the template of the room, `max_speed` only counts on servers up to Ansekai 1.18.
 - `stop` frees the cube; the `AnsekaiSync` child removes it from the room.
+- A new synced scene must be listed in the project settings or registered, else the other players see nothing and the log warns.
 - Tests: `e2e.gd` needs the game to have test content published (tr texts, `shop.gems = 120`) published; `exported` expects the world version to be 1 (a fresh game). `party.gd play` expects the game to have the Cube Arena world and the cubes template.
 - `fail()` only quits; callers must `return` straight after, else the test continues.
 - Frame-based waits depend on `Engine.max_fps = 60`; running slower can time out.
@@ -269,7 +270,7 @@ Moves the cube by `move_toward` each physics frame at 6 m/s for at most 10 s, un
 ## How to change it
 
 1. Add a new gem rule or a new score source: change the Kumi graph `cubes.kumi.json` in the panel, save to regenerate `cubes.luau`; if it writes a new state key, read it in `main.gd` `on_state`.
-2. Make cubes faster: raise `SPEED` in `main.gd` and `max_speed` of the `AnsekaiSync` in `cube.tscn` (keep max_speed above speed plus jump).
+2. Make cubes faster: raise `SPEED` in `main.gd` and the speed of `res://cube.tscn` in the template of the room (keep it above speed plus jump), and `max_speed` in `cube.tscn` for servers up to Ansekai 1.18.
 3. Change the arena size: edit shapes in `main.tscn`, export the world again (`AnsekaiWorldExport.export_scene`, upload), change the gem range in the graph, and the corner towers in `build_world`, and the `19.75` checks in `test/party.gd`.
 4. Add a new test step to the plugin test: add a block inside `run` in `test/e2e.gd` that ends with `return fail(...)` on error; for world tests add a function like `held` and call it from the `worlds.size()` checks.
 5. Show more on the HUD: add the node in `build_ui`, fill it in `update_board` or `_process`.
