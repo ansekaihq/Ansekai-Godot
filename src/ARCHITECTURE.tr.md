@@ -81,7 +81,8 @@ SDK metni --JSON.parse_string--> wire::in (tam sayı gibi float -> int, {"$v":[3
 
 ## Nasıl bozulur ve nasıl toparlar
 
-- Başarısız çağrı, `ok` false ve bir `error` metni olan sonuç Dictionary'si verir; yerel hataların status'u 0'dır: `invalid_key`, `network_error`, `invalid_request`, `room_not_found`.
+- Başarısız çağrı, `ok` false ve bir `error` metni olan sonuç Dictionary'si verir; yerel hataların status'u 0'dır: `invalid_key`, `network_error`, `invalid_request`, `room_not_found`. Giden ve cevap almayan bir çağrı `connection_lost` ya da `timeout` ile biter, sunucu onu çalıştırmış olabilir.
+- Herhangi bir sinyalin işleyicisi client'ı serbest bırakabilir ya da ağaçtan çıkarabilir: bekleyen cevaplar atılır, SDK poll bitince biter.
 - `fail_later` bir sonraki boş karede cevap verir; böylece çağrıdan hemen sonra kurulan `await` yine duyar.
 - Native istemci yapılamazsa `failed_` kurulur ve `native()` hemen null döner; `url` veya `game_key` ayarlamak onu sıfırlar.
 - Odalar `lost` (bağlantı koptu), `failed`, `closed`, `kicked` bildirir; her biri `end()` çağırır.

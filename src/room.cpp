@@ -87,7 +87,8 @@ ansekai_client *AnsekaiRoom::native() const
 
 void AnsekaiRoom::on_event(void *user, const ansekai_room_event *event)
 {
-    auto *room = static_cast<AnsekaiRoom *>(user);
+    // A handler of the game may free the client and with it the last hold on this room
+    godot::Ref<AnsekaiRoom> room(static_cast<AnsekaiRoom *>(user));
     Variant data = ansekai_godot::from_json(event->data);
 
     switch (event->type)

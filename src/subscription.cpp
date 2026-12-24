@@ -24,7 +24,8 @@ void AnsekaiSubscription::detach()
 
 void AnsekaiSubscription::on_change(void *user, const ansekai_change *change)
 {
-    auto *subscription = static_cast<AnsekaiSubscription *>(user);
+    // A handler of the game may stop it or free the client, and with that the last hold on it
+    godot::Ref<AnsekaiSubscription> subscription(static_cast<AnsekaiSubscription *>(user));
 
     subscription->emit_signal("changed", String::utf8(change->path), ansekai_godot::from_json(change->value), change->deleted != 0, change->revision);
 }

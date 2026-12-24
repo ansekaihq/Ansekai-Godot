@@ -21,7 +21,7 @@ func run() -> void:
 	_rooms = SyncRooms.of(self)
 	await process_frame
 
-	if not scenes() or not addresses() or not keys():
+	if not scenes() or not addresses() or not keys() or not await closing():
 		quit(1)
 		return
 
@@ -107,3 +107,38 @@ func keys() -> bool:
 	DirAccess.remove_absolute(path)
 	DirAccess.remove_absolute(folder)
 	return check(closed, "only its user reads the key")
+
+
+# A handler that frees the client, like one that changes the scene, ends the answers that waited behind it and nothing else
+func closing() -> bool:
+	for way in ["free", "exit_tree"]:
+		var client := AnsekaiClient.new()
+		var heard := []
+
+		client.url = "http://127.0.0.1:1"
+		client.game_key = "nobody"
+		client.storage_path = ""
+		root.add_child(client)
+
+		for index in 6:
+			client.request("data.get", {"key": "x"}).done.connect(func(result):
+				heard.append(result.error)
+				if is_instance_valid(client) and client.is_inside_tree():
+					if way == "free":
+						client.free()
+					else:
+						root.remove_child(client))
+
+		# Every answer waits before the first one is heard
+		client.set_process(false)
+		await create_timer(0.5).timeout
+		client.set_process(true)
+		await create_timer(0.3).timeout
+
+		if not check(heard == ["network_error"], "a client that ends in a handler", [way, heard]):
+			return false
+
+		if is_instance_valid(client):
+			client.free()
+
+	return true

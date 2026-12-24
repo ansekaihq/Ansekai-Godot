@@ -64,6 +64,7 @@ Autoload'u, **Project › Tools › Ansekai: Export Scene...** menüsünü ve sa
 - `scenes`: listede olmayan adlar hiçbir şey üretmez ve yüklemez, uyarılar `MAX_MISSING`'de durur, ayardaki ve kaydedilen bir sahne yerinde bir kopya üretir.
 - `addresses`: iyi ve kötü home'larla `_goes_to`.
 - `keys`: bir key kendi projesi için geri gelir, dosyayı ve klasörü yalnızca kullanıcısı açar.
+- `closing`: altı cevap bekler ve ilkinin işleyicisi client'ı serbest bırakır ya da ağaçtan çıkarır: diğerleri atılır ve başka bir şey olmaz.
 
 ## Isıran şeyler
 

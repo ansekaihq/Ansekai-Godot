@@ -89,7 +89,7 @@ The demo code is single threaded GDScript on the Godot main thread. It has no lo
 
 - `test/e2e.gd`: plugin features against a real server (`run`, `exported`, `synced`, `held`, helpers `ball_scene`, `walk`, `until`, `fail`).
 - `test/party.gd`: `export_arena` and `play` of the real demo, including a fake cheat at x = 24.
-- `test/local.gd`: what the plugin decides without a server: which scenes a copy is made from, which home a world goes to, who reads the file of the deploy key.
+- `test/local.gd`: what the plugin decides without a server: which scenes a copy is made from, which home a world goes to, who reads the file of the deploy key, and that a client may end in a handler of its own signal.
 - Scene `test/hero.tscn` is the test character.
 - The first two are started by `Ansekai/backend/tests/e2e/native.py` with `godot --headless --path demo --script res://test/<name>.gd -- <args>`. Success is `ok` and exit 0.
 - Needs: test content published (tr texts, `shop.gems = 120`), a fresh game for world version 1, template `cubes`, Guest login on.

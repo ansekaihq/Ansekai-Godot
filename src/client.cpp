@@ -53,6 +53,7 @@ void AnsekaiClient::_ready()
 
 void AnsekaiClient::_process(double)
 {
+    // Nothing of this node is touched after the poll: a handler of a signal in it may free the node, like one that changes the scene
     if (client_)
     {
         ansekai_poll(client_);
@@ -77,6 +78,7 @@ void AnsekaiClient::close()
         subscription->detach();
     }
 
+    // Inside a poll the SDK drops the answers that still wait and ends once the poll does
     if (client_)
     {
         ansekai_destroy(client_);

@@ -81,7 +81,8 @@ SDK text --JSON.parse_string--> wire::in (whole float -> int, {"$v":[3 numbers]}
 
 ## How it fails and recovers
 
-- A failed call gives a result Dictionary with `ok` false and an `error` string; local failures have status 0: `invalid_key`, `network_error`, `invalid_request`, `room_not_found`.
+- A failed call gives a result Dictionary with `ok` false and an `error` string; local failures have status 0: `invalid_key`, `network_error`, `invalid_request`, `room_not_found`. A call that left and got no answer ends with `connection_lost` or `timeout`, the server may have run it.
+- A handler of any signal may free the client or take it out of the tree: the answers that wait are dropped, the SDK ends once the poll is over.
 - `fail_later` answers on the next idle frame, so `await` set up right after the call still hears it.
 - If the native client cannot be made, `failed_` is set and `native()` returns null at once; setting `url` or `game_key` resets it.
 - Rooms report `lost` (connection dropped), `failed`, `closed`, `kicked`; each calls `end()`.

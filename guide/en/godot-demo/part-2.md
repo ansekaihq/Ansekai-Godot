@@ -64,6 +64,7 @@ Adds the autoload, the menu **Project › Tools › Ansekai: Export Scene...** a
 - `scenes`: names that are not listed make nothing and load nothing, warnings stop at `MAX_MISSING`, a scene of the setting and a registered one make a copy at its place.
 - `addresses`: `_goes_to` with good and bad homes.
 - `keys`: a key comes back for its project and only its user opens the file and the folder.
+- `closing`: six answers wait and the handler of the first one frees the client, or takes it out of the tree: the others are dropped and nothing else happens.
 
 ## Things that bite
 

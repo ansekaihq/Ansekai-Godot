@@ -170,9 +170,11 @@ Adds the node to group `ansekai_clients` (AnsekaiSync, the sync nodes in `demo/a
 
 #### `_process(delta)`
 If the native client exists, calls `ansekai_poll`. This is the only place SDK callbacks run, so all signals and awaits come on the main thread. Cost: one call per frame; nothing happens before the first call made the client.
+A handler of a signal in it may free the node, like one that changes the scene, so nothing of the node is touched after the poll.
 
 #### `close()` (private)
 Detaches every room and subscription (they answer nothing more), destroys the native client, deletes every pending record (calls still waiting are dropped without their signals), clears the containers. Safe to call twice. Order matters: rooms and subscriptions are detached before the native client dies.
+It may run inside a poll, in a handler of the game: the SDK then drops the answers that still wait and ends once that poll is over.
 
 #### `native()`
 Returns the SDK client, making it on the first call from the settings. If a previous attempt failed (`failed_`) returns null at once. Builds `ansekai_options` via `ansekai_options_init`: url, game key, storage path (null if the property is empty, so no session saved), timeout, CA PEM (null if empty), insecure TLS flag, `sdk = "godot"` (the owner of a game can turn Godot off on the SDK page; the server knows the plugin by this), threads. After creating, registers `on_session` with `ansekai_on_session`. Needs a valid URL and key to succeed (the native SDK decides; (unclear: exact validation, it is in the SDK)). Settings changes after the client exists have no effect, except url and game_key which reset the failure flag only.
@@ -315,6 +317,7 @@ SDK room callback. Parses `event->data` JSON and switches on type:
 - `ANSEKAI_ROOM_SYNC_CORRECTED`: the server took a move back (through a wall, too fast, a jump); emits `sync_corrected` with pose converted. The game must put the object there.
 - `ANSEKAI_ROOM_SYNC_AUTHORITY`: who holds an object changed; poses converted, then emits `sync_authority`.
 - default: ignored.
+It holds a `Ref` to the room while the signal goes out: a handler that frees the client lets go of the last one otherwise.
 
 #### `get_handle()`
 The SDK handle as int.
@@ -327,6 +330,7 @@ Same but no wait and no request, for inputs each frame. Returns true if sent; fa
 
 #### `leave()`
 Calls `end()` first (so it is marked ended at once), then `ansekai_room_leave`. No signal is emitted for leaving yourself.
+No signal of the room comes after it either, also not one that was waiting.
 
 #### `end()` (private)
 joined false, ended true, clears `others_`.
@@ -370,6 +374,7 @@ Set or clear the owner. `detach` keeps the handle.
 
 #### `on_change(user, change)` (static)
 Emits `changed(path, value, deleted, revision)`. Value is parsed JSON. `deleted` is true when the node was removed.
+It holds a `Ref` to the subscription while the signal goes out, a handler may stop it.
 
 #### `get_handle()`
 SDK handle as int (0 if the subscribe failed).
@@ -447,6 +452,8 @@ Binds static `create`, `push`, `sample`, `clear`. No signals.
 - The plugin must export only `ansekai_library_init`; exporting more can make Godot's Mbed TLS and the SDK's meet.
 - `to_json` of unusual types (Color, PackedByteArray, Object) is not handled by `out` (unclear: result).
 - `upload`/`download` options keys are defined by the SDK, not here.
+- `error` of a call without an answer: `network_error` no server ran it, `connection_lost` and `timeout` one may have. The plugin and the SDK never repeat a write by themselves.
+- Any signal may end the client. A new callback of the SDK has to hold what it emits on with a `Ref` and touch nothing of the client afterwards.
 
 ## How to change it
 

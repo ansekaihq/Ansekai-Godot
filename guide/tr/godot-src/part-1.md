@@ -170,9 +170,11 @@ Node'u `ansekai_clients` grubuna ekler (AnsekaiSync, yani `demo/addons/ansekai/s
 
 #### `_process(delta)`
 Native client varsa `ansekai_poll` çağırır. SDK callback'lerinin çalıştığı tek yer burasıdır, bu yüzden tüm sinyaller ve await'ler ana iş parçacığında gelir. Maliyet: karede bir çağrı; ilk çağrı client'ı üretene kadar hiçbir şey olmaz.
+İçindeki bir sinyalin işleyicisi düğümü serbest bırakabilir, sahneyi değiştiren biri gibi; bu yüzden poll'dan sonra düğümün hiçbir şeyine dokunulmaz.
 
 #### `close()` (özel)
 Her odayı ve aboneliği ayırır (artık hiçbir şeye cevap vermezler), native client'ı yok eder, bekleyen her kaydı siler (hâlâ bekleyen çağrılar sinyalleri olmadan atılır), kapları (container) temizler. İki kez çağırmak güvenlidir. Sıra önemlidir: odalar ve abonelikler native client ölmeden önce ayrılır.
+Bir poll'un içinde, oyunun bir işleyicisinde çalışabilir: SDK o zaman bekleyen cevapları atar ve o poll bitince biter.
 
 #### `native()`
 SDK client'ını döndürür, ilk çağrıda ayarlardan üretir. Önceki bir deneme başarısız olduysa (`failed_`) hemen null döndürür. `ansekai_options_init` ile `ansekai_options` kurar: url, game key, depolama yolu (özellik boşsa null, yani oturum kaydedilmez), zaman aşımı, CA PEM (boşsa null), güvensiz TLS bayrağı, `sdk = "godot"` (bir oyunun sahibi SDK sayfasında Godot'u kapatabilir; sunucu eklentiyi bu değerle tanır), threads. Üretildikten sonra `ansekai_on_session` ile `on_session` kaydeder. Başarılı olması için geçerli bir URL ve anahtar gerekir (native SDK karar verir; (belirsiz: kesin doğrulama, SDK içindedir)). Client oluştuktan sonra yapılan ayar değişiklikleri etkisizdir; yalnızca url ve game_key başarısızlık bayrağını sıfırlar.
@@ -315,6 +317,7 @@ SDK oda callback'i. `event->data` JSON'unu ayrıştırır ve türe göre dallan�
 - `ANSEKAI_ROOM_SYNC_CORRECTED`: sunucu bir hareketi geri aldı (duvardan geçme, çok hızlı, zıplama); poz çevrilmiş olarak `sync_corrected` yayar. Oyun nesneyi oraya koymalıdır.
 - `ANSEKAI_ROOM_SYNC_AUTHORITY`: bir nesneyi kimin tuttuğu değişti; pozlar çevrilir, sonra `sync_authority` yayılır.
 - default: yok sayılır.
+Sinyal çıkarken odaya bir `Ref` tutar: yoksa client'ı serbest bırakan bir işleyici sonuncusunu bırakırdı.
 
 #### `get_handle()`
 SDK tanıtıcısı int olarak.
@@ -327,6 +330,7 @@ Aynısı ama bekleme ve request yok, her karedeki girdiler için. Gönderildiyse
 
 #### `leave()`
 Önce `end()` çağırır (böylece hemen bitmiş olarak işaretlenir), sonra `ansekai_room_leave`. Kendi ayrılışın için sinyal yayılmaz.
+Ondan sonra odanın hiçbir sinyali de gelmez, beklemekte olan da.
 
 #### `end()` (özel)
 joined false, ended true, `others_` temizlenir.
@@ -370,6 +374,7 @@ Sahibi ayarlar veya temizler. `detach` tanıtıcıyı korur.
 
 #### `on_change(user, change)` (statik)
 `changed(path, value, deleted, revision)` yayar. Value ayrıştırılmış JSON'dur. Düğüm silindiyse `deleted` true olur.
+Sinyal çıkarken aboneliğe bir `Ref` tutar, bir işleyici onu durdurabilir.
 
 #### `get_handle()`
 SDK tanıtıcısı int olarak (abonelik başarısız olduysa 0).
@@ -447,6 +452,8 @@ Statik `create`, `push`, `sample`, `clear` metotlarını bağlar. Sinyal yok.
 - Eklenti yalnızca `ansekai_library_init` dışa aktarmalıdır; daha fazlasını dışa aktarmak Godot'un Mbed TLS'inin ve SDK'nınkinin çakışmasına yol açabilir.
 - Alışılmadık türlerin (Color, PackedByteArray, Object) `to_json` çevirisi `out` tarafından ele alınmaz (belirsiz: sonuç).
 - `upload`/`download` seçenek anahtarlarını burası değil SDK tanımlar.
+- Cevapsız bir çağrının `error`'ı: `network_error` hiçbir sunucu çalıştırmadı, `connection_lost` ve `timeout` çalıştırmış olabilir. Eklenti ve SDK bir yazmayı kendiliğinden asla tekrarlamaz.
+- Her sinyal client'ı bitirebilir. SDK'nın yeni bir callback'i, üzerinde sinyal yaydığı şeyi bir `Ref` ile tutmalı ve sonrasında client'ın hiçbir şeyine dokunmamalıdır.
 
 ## Nasıl değiştirilir
 

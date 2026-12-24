@@ -44,6 +44,8 @@ A result is a Dictionary: `ok`, `error` (empty when it worked), `status`, `retry
 | `config(key, fallback)` | A value of remote config, the fallback when it is missing or of another type |
 | `get_content_language()`, `get_content_version()` | What `load_content` got |
 
+A call that got no answer has `status` 0. After `network_error` no server ran it, after `connection_lost` and `timeout` one may have: read what is there before a write like `data.increment` goes again, the plugin never repeats one by itself. The handler of any signal may free the client or change the scene.
+
 ## Content
 
 ```gdscript
