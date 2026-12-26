@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.1
+
+- On Ansekai-Native 1.4.2.
+- Fixed: a new connection carries no call before the server answered on it once. On a network that lets a connection open and swallows what goes on it no write is lost there anymore, the calls go over HTTP meanwhile and a room takes its WebSocket after 4 seconds.
+- Fixed: a connection that didn't open or fell silent rests for a minute and is tried again then. WebTransport too, it was off for the life of the client.
+- Fixed: calls to a module that takes only its own connection end within `timeout_ms` when the network blocks it, and calls of other modules go on meanwhile.
+- Fixed: a download over a connection the network swallows goes over HTTP after 2 seconds, each waited its whole time.
+- Fixed: realtime waits longer after every connection that ends soon after it opened, it asked again without a pause.
+
 ## 1.5.0
 
 - Sync, **you have to do something**: a copy of the body of another player is only made from a scene your game listed. Add every scene with an `AnsekaiSync` that players make, like the character, to **Project Settings › Ansekai › Sync › Scenes**, or call `AnsekaiSync.register("res://hero.tscn")` before joining a room, in every build. Until then the others don't see that body; the log says which scene is missing and how to add it, also on the client of the player who made it.
