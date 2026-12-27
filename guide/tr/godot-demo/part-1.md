@@ -170,7 +170,7 @@ Godot, SceneTree başladığında çağırır. `Engine.max_fps = 60` ayarlar (se
 #### `run(template: String, worlds: Array) -> void` (async)
 Ana betik, sırasıyla:
 1. Herhangi bir girişten önce `me()` ok olmalı ve `body.player == null` olmalı.
-2. `session_changed` bağlanır, `guest()` çağrılır, `player()`'ın eşleştiği denetlenir, sonra `ANSEKAI_SIGNED_IN` nedeninin duyulduğu denetlenir.
+2. `session_changed` bağlanır, `guest()` çağrılır, `player()`'ın eşleştiği denetlenir, sonra `ANSEKAI_SIGNED_IN` nedeninin duyulduğu denetlenir. E-postayla gelen kodların çağrıları oturum yokken `not_signed_in`, bir misafir için `no_email`, kimsenin vermediği bir ticket için `code_expired` cevabını alır; `forgot_password` ise `mail_off` alır, çünkü testin oyununda mail hesabı yoktur.
 3. İçerik (Content): `load_content("tr_TR")` dil olarak `"tr"` verir; `text("menu.play") == "Oyna"`; `{price}` içeren metin şablonları dolar (`"50 altına al"`); varsayılan metne geri dönüş (fallback); `config("shop.gems", 0) == 120`; float varsayılanlı `config` bir float döndürür; yanlış tip varsayılana düşer. (Test, oyunun bu içeriğinin test kurulumu tarafından yayımlanmış olmasını bekler.)
 4. Player Data: `data.set` içinde bir Vector3 ile; `data.get` bir Vector3 geri verir ve tam sayılar int olarak döner. Eksik bir anahtar `"key_not_found"` hatası verir, durum 404.
 5. Realtime: `subscribe("godot")`, `godot/one` üzerinde `realtime.set` = 7, `changed` sinyali için en çok 300 kare bekler, `feed.stop()`.

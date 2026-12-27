@@ -37,6 +37,12 @@ namespace
         body["password"] = password;
         return body;
     }
+
+    // Empty is the language of the device. Godot writes it like tr_TR, the server reads that as tr-TR
+    String language_of(const String &language)
+    {
+        return language.is_empty() ? godot::OS::get_singleton()->get_locale() : language;
+    }
 } // namespace
 
 AnsekaiClient::~AnsekaiClient()
@@ -361,6 +367,51 @@ Variant AnsekaiClient::player()
     return ansekai_godot::from_json(json.c_str());
 }
 
+Ref<AnsekaiRequest> AnsekaiClient::forgot_password(const String &email, const String &language)
+{
+    Dictionary params;
+    params["email"] = email;
+    params["locale"] = language_of(language);
+
+    return request("auth.forgot", params);
+}
+
+Ref<AnsekaiRequest> AnsekaiClient::reset_password(const String &ticket, const String &code, const String &password)
+{
+    Dictionary params;
+    params["ticket"] = ticket;
+    params["code"] = code;
+    params["password"] = password;
+
+    return request("auth.reset", params);
+}
+
+Ref<AnsekaiRequest> AnsekaiClient::verify_email(const String &language)
+{
+    Dictionary params;
+    params["locale"] = language_of(language);
+
+    return request("auth.verify", params);
+}
+
+Ref<AnsekaiRequest> AnsekaiClient::change_email(const String &email, const String &password, const String &language)
+{
+    Dictionary params = account(email, password);
+    params["locale"] = language_of(language);
+
+    return request("auth.email", params);
+}
+
+Ref<AnsekaiRequest> AnsekaiClient::confirm_email(const String &ticket, const String &code, const String &current_code)
+{
+    Dictionary params;
+    params["ticket"] = ticket;
+    params["code"] = code;
+    params["currentCode"] = current_code;
+
+    return request("auth.confirm", params);
+}
+
 Ref<AnsekaiRequest> AnsekaiClient::request(const String &method, const Dictionary &params)
 {
     std::string name = text(method);
@@ -415,8 +466,7 @@ Ref<AnsekaiRequest> AnsekaiClient::find_match(const String &template_name, const
 
 Ref<AnsekaiRequest> AnsekaiClient::load_content(const String &language)
 {
-    // The locale of the device is like tr_TR, the server reads that as tr-TR
-    std::string asked = text(language.is_empty() ? godot::OS::get_singleton()->get_locale() : language);
+    std::string asked = text(language_of(language));
 
     return begin(
         false, [asked](ansekai_client *client, ansekai_callback done, void *user) { return ansekai_content(client, asked.c_str(), done, user); }, true);
@@ -628,6 +678,11 @@ void AnsekaiClient::_bind_methods()
     ClassDB::bind_method(D_METHOD("logout"), &AnsekaiClient::logout);
     ClassDB::bind_method(D_METHOD("me"), &AnsekaiClient::me);
     ClassDB::bind_method(D_METHOD("player"), &AnsekaiClient::player);
+    ClassDB::bind_method(D_METHOD("forgot_password", "email", "language"), &AnsekaiClient::forgot_password, DEFVAL(String()));
+    ClassDB::bind_method(D_METHOD("reset_password", "ticket", "code", "password"), &AnsekaiClient::reset_password);
+    ClassDB::bind_method(D_METHOD("verify_email", "language"), &AnsekaiClient::verify_email, DEFVAL(String()));
+    ClassDB::bind_method(D_METHOD("change_email", "email", "password", "language"), &AnsekaiClient::change_email, DEFVAL(String()));
+    ClassDB::bind_method(D_METHOD("confirm_email", "ticket", "code", "current_code"), &AnsekaiClient::confirm_email, DEFVAL(String()));
     ClassDB::bind_method(D_METHOD("request", "method", "params"), &AnsekaiClient::request, DEFVAL(Dictionary()));
     ClassDB::bind_method(D_METHOD("protocol", "module"), &AnsekaiClient::protocol);
     ClassDB::bind_method(D_METHOD("subscribe", "path"), &AnsekaiClient::subscribe);

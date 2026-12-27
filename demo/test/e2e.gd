@@ -40,6 +40,10 @@ func run(template: String, worlds: Array) -> void:
 	if not nobody.ok or nobody.body.player != null:
 		return fail("me before guest", nobody)
 
+	for early in [await ansekai.verify_email().done, await ansekai.change_email("hero@example.com", "secret pass").done, await ansekai.confirm_email("nothing", "ABCD EFGH").done]:
+		if early.error != "not_signed_in":
+			return fail("codes by mail for nobody", early)
+
 	var heard := []
 	ansekai.session_changed.connect(func(reason, player, error): heard.append(reason))
 
@@ -52,6 +56,17 @@ func run(template: String, worlds: Array) -> void:
 
 	if not heard.has(AnsekaiClient.ANSEKAI_SIGNED_IN):
 		return fail("session signal", heard)
+
+	# A guest has no email to prove or to change, a ticket nobody gave ends like an old one, and this game has no mail account that could send a code
+	var prove = await ansekai.verify_email().done
+	var change = await ansekai.change_email("hero@example.com", "secret pass").done
+	var confirm = await ansekai.confirm_email("nothing", "ABCD EFGH").done
+	var forgot = await ansekai.forgot_password("hero@example.com").done
+	var reset = await ansekai.reset_password("nothing", "ABCD EFGH", "a new password").done
+
+	if ansekai.player().verified != false or prove.error != "no_email" or change.error != "no_email" or confirm.error != "code_expired" \
+			or forgot.error != "mail_off" or reset.error != "code_expired":
+		return fail("codes by mail for a guest", [ansekai.player(), prove, change, confirm, forgot, reset])
 
 	# The tests published texts and config, tr_TR like a device gets tr
 	var content = await ansekai.load_content("tr_TR").done

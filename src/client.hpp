@@ -68,6 +68,18 @@ public:
     godot::Ref<AnsekaiRequest> me();
     godot::Variant player();
 
+    // Codes by mail, for a game with a mail account in the panel. The mail is in Turkish or English, an empty language is the one of the device
+    //   var asked = await ansekai.forgot_password("hero@example.com").done
+    //   await ansekai.reset_password(asked.body.ticket, code, "a new password").done
+    godot::Ref<AnsekaiRequest> forgot_password(const godot::String &email, const godot::String &language); // The answer is the same for an email nobody has
+    // Every session of the player ends
+    godot::Ref<AnsekaiRequest> reset_password(const godot::String &ticket, const godot::String &code, const godot::String &password);
+    godot::Ref<AnsekaiRequest> verify_email(const godot::String &language);
+    // With currentCode true in the body the old address got a code too
+    godot::Ref<AnsekaiRequest> change_email(const godot::String &email, const godot::String &password, const godot::String &language);
+    // Finishes either of the two, the session goes on
+    godot::Ref<AnsekaiRequest> confirm_email(const godot::String &ticket, const godot::String &code, const godot::String &current_code);
+
     // Any method of a module, like data.set with {"key": "level", "value": 3}
     godot::Ref<AnsekaiRequest> request(const godot::String &method, const godot::Dictionary &params);
 

@@ -25,7 +25,7 @@ FetchContent_MakeAvailable(godot_cpp)
 set(ANSEKAI_SHARED OFF CACHE BOOL "" FORCE)
 set(ANSEKAI_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(ANSEKAI_NATIVE_DIR "" CACHE PATH "A checkout of Ansekai-Native")
-set(ANSEKAI_NATIVE_REF "57bfb9932f71e6066a35a041d243d932ae43b9f3" CACHE STRING "The commit of Ansekai-Native to take the native SDK from") # v1.4.2
+set(ANSEKAI_NATIVE_REF "c71ff6c4abd149c7a360251ec5a7ff378c3d45ec" CACHE STRING "The commit of Ansekai-Native to take the native SDK from") # v1.5.0
 
 if(ANSEKAI_NATIVE_DIR STREQUAL "" AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../native/CMakeLists.txt")
     set(ANSEKAI_NATIVE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../native")

@@ -219,11 +219,22 @@ Hepsi genel `request()` ile bir request kurar:
 - `google(id_token)` -> `{"idToken"}` ile `auth.google`; token oyuncunun platformunda Google'dan gelir.
 - `upgrade_google(id_token)` -> `{"idToken"}` ile `auth.upgrade`.
 - `logout()` -> `auth.logout`.
-- `me()` -> `auth.me`.
+- `me()` -> `auth.me`. SDK aldığı oyuncuyu saklar, `player()` artık onu verir ve `session_changed` sessiz kalır.
 SDK oturumu depolama yolunda saklar.
 
+#### `forgot_password(email, language)`, `reset_password(ticket, code, password)`
+Parolasını unutan oyuncu e-postayla bir kod alır. `forgot_password`, `{"email", "locale"}` ile `auth.forgot` çağırır; gövdesi `{"ticket"}` olur, kimsenin kullanmadığı bir e-posta için de öyle, böylece kimin oynadığını kimse öğrenemez. `reset_password`, `{"ticket", "code", "password"}` ile `auth.reset` çağırır. İkisi de oturum istemez ve oturum açmaz: oyuncunun bütün oturumları biter, oyun yeni parolayla `login` çağırır.
+
+#### `verify_email(language)`, `change_email(email, password, language)`, `confirm_email(ticket, code, current_code)`
+Oturum açmış oyuncu için. `verify_email`, `{"locale"}` ile `auth.verify` çağırır; gövdesi `{"ticket"}`. `change_email`, `{"email", "password", "locale"}` ile `auth.email` çağırır; gövdesi `{"ticket", "currentCode"}`: `currentCode` true ise hesabın şu anki adresi de kendi kodunu almıştır. `confirm_email`, `{"ticket", "code", "currentCode"}` ile `auth.confirm` çağırır ve ikisinden birini bitirir; istenmediyse `current_code` boştur. Gövdesi `{"player"}` olur, oturum sürer ve `session_changed`, `ANSEKAI_UPGRADED` ile gelir. E-posta değiştiyse oyuncunun diğer bütün oturumları biter.
+
+Oturum yoksa bu üçü `not_signed_in` cevabını verir. Oyuncuya gösterilecek hatalar: `wrong_code`, `code_expired` (beş yanlış kod, süresi dolmuş ya da kullanılmış bir ticket), `invalid_credentials` (`change_email` parolası yanlış), `invalid_password` (yeni parola 8 karakterden kısa, deneme hakkı harcamaz), `mail_off` (panelde mail hesabı yok), `email_taken`, `already_verified`, `no_email` (misafir), `verify_first` (parolası olmayan bir hesap, e-postasını ancak şu ankini doğruladıktan sonra değiştirir).
+
+#### `language_of(language)` (anonim namespace)
+Bir çağrının istediği dil: verilen dil, boşsa `tr_TR` gibi `OS.get_locale`. `load_content`, `forgot_password`, `verify_email` ve `change_email` kullanır.
+
 #### `player()`
-Oturum açmış oyuncuyu Variant (Dictionary) olarak ya da null döndürür. `ansekai_player` iki kez çağrılır: önce boyutu öğrenmek için null tamponla, sonra doldurmak için (olağan iki çağrılı boyut deseni). Gerekirse client'ı üretir. Oturum açık değilse null.
+Oturum açmış oyuncuyu Variant (Dictionary) olarak ya da null döndürür. `ansekai_player` iki kez çağrılır: önce boyutu öğrenmek için null tamponla, sonra doldurmak için (olağan iki çağrılı boyut deseni). Gerekirse client'ı üretir. Oturum açık değilse null. Dictionary sunucunun gönderdiğidir: `id`, `email` (misafirde null), `guest` ve `verified` (oyuncu e-postasını doğruladıysa true). 1.21 öncesi bir sunucu `verified` göndermez, o zamandan kalan bir oturumda da `me()` çağrılana kadar yoktur. GDScript olmayan bir anahtarda durur, bu yüzden `player().get("verified", false)` ile oku.
 
 #### `request(method, params)`
 Bir modülün herhangi bir metodu, örneğin `{"key":"level","value":3}` ile `data.set`. params'ı `to_json` ile çevirir, string'leri lambda içine kopyalar ve `begin` üzerinden `ansekai_call` çağırır. Varsayılan params boş dictionary'dir.
@@ -283,7 +294,7 @@ Bir yükleme veya indirme request'i için `{running, done, total}` döndürür. 
 Bir çağrıyı durdurur; "aborted" hatasıyla biter. Client yoksa, ref geçersizse ya da kimlik 0 ise hiçbir şey yapmaz.
 
 #### `_bind_methods()`
-Yukarıdakilerin hepsini bağlar. Özellikler: `url`, `game_key`, `storage_path`, `timeout_ms`, `ca_pem`, `insecure_tls`, `threads`. Betikler için ad değişiklikleri: `register_player`, `register` olur; `content_text`, `text` olur; `content_config`, `config` olur. Varsayılanlar: `request` params boş, `find_match` region boş, `load_content` language boş, `text` params boş ve fallback boş, `config` fallback null, `join` binary true, `listen_assigned` true, `upload`/`upload_file` options boş, `download` offset ve length 0. Sinyaller: `session_changed(reason:int, player, error:String)`, `assigned(room:Dictionary)`, `room_joined(room)`. Sabitler: `ANSEKAI_SIGNED_IN` (1), `ANSEKAI_SIGNED_OUT` (2), `ANSEKAI_SESSION_ENDED` (3, error "not_signed_in" veya "token_expired" der), `ANSEKAI_UPGRADED` (4). Statik metot `version`.
+Yukarıdakilerin hepsini bağlar. Özellikler: `url`, `game_key`, `storage_path`, `timeout_ms`, `ca_pem`, `insecure_tls`, `threads`. Betikler için ad değişiklikleri: `register_player`, `register` olur; `content_text`, `text` olur; `content_config`, `config` olur. Varsayılanlar: `request` params boş, `find_match` region boş, `load_content`, `forgot_password`, `verify_email` ve `change_email` language boş, `confirm_email` current_code boş, `text` params boş ve fallback boş, `config` fallback null, `join` binary true, `listen_assigned` true, `upload`/`upload_file` options boş, `download` offset ve length 0. Sinyaller: `session_changed(reason:int, player, error:String)`, `assigned(room:Dictionary)`, `room_joined(room)`. Sabitler: `ANSEKAI_SIGNED_IN` (1), `ANSEKAI_SIGNED_OUT` (2), `ANSEKAI_SESSION_ENDED` (3, error "not_signed_in" veya "token_expired" der), `ANSEKAI_UPGRADED` (4). Statik metot `version`.
 
 #### Bilinmesi gereken özel üyeler
 `Pending` (owner, request, bytes, content), `client_`, `failed_`, `content_` (version, language, texts, config içeren dictionary), `pending_` (küme), `rooms_`, `subscriptions_` (tanıtıcıya göre harita).
@@ -433,7 +444,7 @@ Statik `create`, `push`, `sample`, `clear` metotlarını bağlar. Sinyal yok.
 | `insecure_tls` | false | TLS kontrollerini atlar |
 | `sdk` option | `"godot"` | Sunucunun gördüğü ad |
 | Group | `ansekai_clients` | AnsekaiSync client'ı bulmak için kullanır |
-| Session reasons | 1 signed in, 2 signed out, 3 ended, 4 upgraded | `session_changed` nedeni |
+| Session reasons | 1 signed in, 2 signed out, 3 ended, 4 upgraded (doğrulanan ya da değişen e-posta da) | `session_changed` nedeni |
 | Burada üretilen hata string'leri | `invalid_key`, `network_error`, `invalid_request`, `room_not_found` | Yerel başarısızlıklar |
 | Timeline `kept` | varsayılan 1.0 sn | En yeninin gerisinde tutulan geçmiş |
 | Float'tan int'e kural | tam sayı değerli ve 2^53'ün altında | `wire::in` |

@@ -65,6 +65,7 @@ Adds the autoload, the menu **Project › Tools › Ansekai: Export Scene...** a
 - `addresses`: `_goes_to` with good and bad homes.
 - `keys`: a key comes back for its project and only its user opens the file and the folder.
 - `closing`: six answers wait and the handler of the first one frees the client, or takes it out of the tree: the others are dropped and nothing else happens.
+- `codes`: the class `Server`, a small HTTP server in the script, answers the five calls with a code by mail. It checks what each one sends, the language of the device, that a wrong code changes neither the player nor the session, that a proven email changes `player()` and comes as `ANSEKAI_UPGRADED` once, that `me()` keeps the player the server knows, and that a client may end while an answer waits. The first player has no `verified`, like on a server before 1.21.
 
 ## Things that bite
 

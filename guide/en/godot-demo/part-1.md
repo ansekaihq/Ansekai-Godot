@@ -170,7 +170,7 @@ Godot calls it when the SceneTree starts. Sets `Engine.max_fps = 60` (synced bod
 #### `run(template: String, worlds: Array) -> void` (async)
 The main script, in order:
 1. `me()` before any login must be ok with `body.player == null`.
-2. Connect `session_changed`, call `guest()`, check `player()` matches, then that the `ANSEKAI_SIGNED_IN` reason was heard.
+2. Connect `session_changed`, call `guest()`, check `player()` matches, then that the `ANSEKAI_SIGNED_IN` reason was heard. The calls with a code by mail end with `not_signed_in` while nobody is signed in, with `no_email` for a guest and with `code_expired` for a ticket nobody gave. `forgot_password` ends with `mail_off`, the game of the test has no mail account.
 3. Content: `load_content("tr_TR")` gives language `"tr"`; `text("menu.play") == "Oyna"`; text templates with `{price}` fill (`"50 altına al"`); default text fallback; `config("shop.gems", 0) == 120`; `config` with float default returns a float; wrong type falls back to the default. (The test expects the game to have this content published by the test setup.)
 4. Player Data: `data.set` with a Vector3 inside; `data.get` returns a Vector3 back and whole numbers as ints. A missing key gives error `"key_not_found"`, status 404.
 5. Realtime: `subscribe("godot")`, `realtime.set` on `godot/one` = 7, waits up to 300 frames for the `changed` signal, `feed.stop()`.

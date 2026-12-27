@@ -86,7 +86,7 @@ SDK metni --JSON.parse_string--> wire::in (tam sayı gibi float -> int, {"$v":[3
 - `fail_later` bir sonraki boş karede cevap verir; böylece çağrıdan hemen sonra kurulan `await` yine duyar.
 - Native istemci yapılamazsa `failed_` kurulur ve `native()` hemen null döner; `url` veya `game_key` ayarlamak onu sıfırlar.
 - Odalar `lost` (bağlantı koptu), `failed`, `closed`, `kicked` bildirir; her biri `end()` çağırır.
-- Oturum değişiklikleri `session_changed` olarak gelir (sebepler: 1 giriş, 2 çıkış, 3 bitti, 4 yükseltildi).
+- Oturum değişiklikleri `session_changed` olarak gelir (sebepler: 1 giriş, 2 çıkış, 3 bitti, 4 yükseltildi; `confirm_email` e-postayı doğruladığında ya da değiştirdiğinde de bu gelir).
 - `close()` (`_exit_tree` ve yıkıcıda): odaları ve abonelikleri ayırır, native istemciyi yok eder, bekleyen kayıtları sinyalsiz siler. İki kez çağrılabilir. Sonra yeni bir çağrı yeni native istemci yapar ama eski odalar ve abonelikler gitmiştir.
 - Burada otomatik yeniden deneme yok (unclear: varsa native SDK'dadır). Hız sınırı `rate_limited` hatası ve `retry_after` verir.
 
@@ -111,7 +111,7 @@ SDK metni --JSON.parse_string--> wire::in (tam sayı gibi float -> int, {"$v":[3
 
 - Bu modülde C++ birim testi yok (unclear: repoda bulunamadı).
 - `demo/test/e2e.gd`: gerçek bir sunucuya karşı başsız (headless) Godot betiği; eklentiyi uçtan uca çalıştırır. Backend'in uçtan uca testleri kullanır.
-- `demo/test/local.gd`: eklentinin betikleri, sunucusuz: senkron sahne listesi, bir world'ün gittiği adres, deploy key'in dosyası.
+- `demo/test/local.gd`: eklentinin betikleri, sunucusuz: senkron sahne listesi, bir world'ün gittiği adres, deploy key'in dosyası ve e-postayla gelen kodların çağrılarının betiğin içindeki küçük bir sunucuya ne gönderdiği.
 - `demo/test/party.gd`: demoyu (Cube Party) gerçek sunucuya karşı çalıştırır: `export` arenayı world olarak gönderir, `play` misafir olarak oynar.
 - `.github/workflows/build.yml`: Linux x86_64/arm64, Windows, macOS, Android arm64, iOS arm64 derler ve eklentiyi paketler. Action'ları commit'leriyle adlandırılır; yalnızca bir etikette çalışan `release` işi yazabilir ve depodan hiçbir şey çalıştırmaz.
 

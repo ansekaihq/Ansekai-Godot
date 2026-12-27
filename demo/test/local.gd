@@ -21,7 +21,7 @@ func run() -> void:
 	_rooms = SyncRooms.of(self)
 	await process_frame
 
-	if not scenes() or not addresses() or not keys() or not await closing():
+	if not scenes() or not addresses() or not keys() or not await closing() or not await codes():
 		quit(1)
 		return
 
@@ -142,3 +142,142 @@ func closing() -> bool:
 			client.free()
 
 	return true
+
+
+# A server with an answer for each path, [status, body]. It keeps what it was asked, a path without an answer is 404
+class Server:
+	var url: String
+	var answers: Dictionary
+	var asked := {}
+	var _listener := TCPServer.new()
+	var _open := []
+
+	func _init(given: Dictionary) -> void:
+		answers = given
+		_listener.listen(0, "127.0.0.1")
+		url = "http://127.0.0.1:%d" % _listener.get_local_port()
+
+	func poll() -> void:
+		while _listener.is_connection_available():
+			_open.append({"stream": _listener.take_connection(), "text": ""})
+
+		for one in _open:
+			one.stream.poll()
+
+			if one.stream.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+				continue
+
+			if one.stream.get_available_bytes() > 0:
+				one.text += one.stream.get_utf8_string(one.stream.get_available_bytes())
+
+			var head: int = one.text.find("\r\n\r\n")
+
+			if head < 0:
+				continue
+
+			var size := 0
+
+			for line in one.text.left(head).split("\r\n"):
+				if line.to_lower().begins_with("content-length:"):
+					size = line.get_slice(":", 1).to_int()
+
+			if one.text.to_utf8_buffer().size() < head + 4 + size:
+				continue
+
+			var path: String = one.text.get_slice(" ", 1)
+			var answer: Array = answers.get(path, [404, {"error": "not_found"}])
+			var body := JSON.stringify(answer[1])
+
+			asked[path] = JSON.parse_string(one.text.substr(head + 4, size)) if size > 0 else null
+			one.text = ""
+			one.stream.put_data(("HTTP/1.1 %d Answer\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n" % [answer[0], body.length()] + body).to_utf8_buffer())
+
+
+# What the calls with a code by mail send, what a wrong code leaves as it is and what a right one changes
+func codes() -> bool:
+	# A server before 1.21 doesn't say verified
+	var old := {"id": "1", "email": "hero@example.com", "guest": false}
+	var moved := {"id": "1", "email": "new@example.com", "guest": false, "verified": true}
+	var known := {"id": "1", "email": "other@example.com", "guest": false, "verified": true}
+	var signed_in := [AnsekaiClient.ANSEKAI_SIGNED_IN, old]
+	var server := Server.new({
+		"/api/players/login": [200, {"token": "t", "player": old, "expiresAt": null}],
+		"/api/players/forgot": [200, {"ticket": "one"}],
+		"/api/players/reset": [400, {"error": "wrong_code"}],
+		"/api/players/verify": [200, {"ticket": "two"}],
+		"/api/players/email": [200, {"ticket": "three", "currentCode": true}],
+		"/api/players/confirm": [400, {"error": "wrong_code"}],
+		"/api/players/me": [200, {"player": known}],
+	})
+	var asked := server.asked
+	var client := AnsekaiClient.new()
+	var heard := []
+
+	process_frame.connect(server.poll)
+	client.url = server.url
+	client.game_key = "key"
+	client.storage_path = ""
+	client.session_changed.connect(func(reason, player, _error): heard.append([reason, player]))
+	root.add_child(client)
+
+	# Without a session, the language of the device unless the game names one
+	var forgot = await client.forgot_password("hero@example.com").done
+
+	if not check(forgot.ok and forgot.body.ticket == "one" and asked["/api/players/forgot"] == {"email": "hero@example.com", "locale": OS.get_locale()},
+			"forgot_password", [forgot, asked]):
+		return false
+
+	await client.forgot_password("hero@example.com", "tr").done
+
+	if not check(asked["/api/players/forgot"].locale == "tr", "the language of a mail", asked):
+		return false
+
+	var reset = await client.reset_password("one", "ABCD EFGH", "yeni şifre €").done
+
+	if not check(reset.error == "wrong_code" and asked["/api/players/reset"] == {"ticket": "one", "code": "ABCD EFGH", "password": "yeni şifre €"},
+			"reset_password", [reset, asked]):
+		return false
+
+	await client.login("hero@example.com", "secret pass").done
+
+	var verify = await client.verify_email("tr").done
+	var change = await client.change_email("new@example.com", "secret pass", "tr").done
+
+	if not check(verify.body.ticket == "two" and asked["/api/players/verify"] == {"locale": "tr"}, "verify_email", [verify, asked]) \
+			or not check(change.body == {"ticket": "three", "currentCode": true}, "change_email", change) \
+			or not check(asked["/api/players/email"] == {"email": "new@example.com", "password": "secret pass", "locale": "tr"}, "what change_email sends", asked):
+		return false
+
+	# Nobody hears of a wrong code and the player is who it was
+	var wrong = await client.confirm_email("two", "ABCD EFGH").done
+
+	if not check(wrong.error == "wrong_code" and asked["/api/players/confirm"] == {"ticket": "two", "code": "ABCD EFGH", "currentCode": ""}, "a wrong code", [wrong, asked]) \
+			or not check(client.player() == old and heard == [signed_in], "a wrong code changes nothing", [client.player(), heard]):
+		return false
+
+	# The right one changes the player, once and without another sign in
+	server.answers["/api/players/confirm"] = [200, {"player": moved}]
+
+	var confirm = await client.confirm_email("three", "ABCD EFGH", "JKLM NPQR").done
+
+	await process_frame
+
+	if not check(asked["/api/players/confirm"] == {"ticket": "three", "code": "ABCD EFGH", "currentCode": "JKLM NPQR"}, "confirm_email", asked) \
+			or not check(confirm.ok and confirm.body.player == moved and client.player() == moved, "a proven email", [confirm, client.player()]) \
+			or not check(heard == [signed_in, [AnsekaiClient.ANSEKAI_UPGRADED, moved]], "who hears of a proven email", heard):
+		return false
+
+	# What happened on another device comes with me, and nobody hears of it
+	await client.me().done
+	await process_frame
+
+	if not check(client.player() == known and heard.size() == 2, "a player the server knows better", [client.player(), heard]):
+		return false
+
+	# A client that ends takes the call that waits with it
+	var waiting := client.confirm_email("three", "ABCD EFGH")
+
+	client.free()
+	await create_timer(0.3).timeout
+	process_frame.disconnect(server.poll)
+	return check(not waiting.is_finished() and heard.size() == 2, "a client that ends while a code is on its way", heard)

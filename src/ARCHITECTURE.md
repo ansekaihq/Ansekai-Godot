@@ -86,7 +86,7 @@ SDK text --JSON.parse_string--> wire::in (whole float -> int, {"$v":[3 numbers]}
 - `fail_later` answers on the next idle frame, so `await` set up right after the call still hears it.
 - If the native client cannot be made, `failed_` is set and `native()` returns null at once; setting `url` or `game_key` resets it.
 - Rooms report `lost` (connection dropped), `failed`, `closed`, `kicked`; each calls `end()`.
-- Session changes arrive as `session_changed` (reasons 1 signed in, 2 signed out, 3 ended, 4 upgraded).
+- Session changes arrive as `session_changed` (reasons 1 signed in, 2 signed out, 3 ended, 4 upgraded, which also comes when `confirm_email` proved or changed the email).
 - `close()` (on `_exit_tree` and destructor): detaches rooms and subscriptions, destroys the native client, deletes pending records without signals. Safe twice. After that a new call makes a new native client, but old rooms and subscriptions are gone.
 - No automatic retry here (unclear: retries, if any, are in the native SDK). A rate limit gives error `rate_limited` and `retry_after`.
 
@@ -111,7 +111,7 @@ SDK text --JSON.parse_string--> wire::in (whole float -> int, {"$v":[3 numbers]}
 
 - No C++ unit tests in this module (unclear: none found in the repo).
 - `demo/test/e2e.gd`: headless Godot script against a real server; runs the plugin end to end. Used by the backend end-to-end tests.
-- `demo/test/local.gd`: the scripts of the plugin without a server: the list of synced scenes, the address a world goes to, the file of the deploy key.
+- `demo/test/local.gd`: the scripts of the plugin without a server: the list of synced scenes, the address a world goes to, the file of the deploy key, and what the calls with a code by mail send to a small server inside the script.
 - `demo/test/party.gd`: runs the demo (Cube Party) against a real server: `export` sends the arena as a world, `play` plays as a guest.
 - `.github/workflows/build.yml`: builds Linux x86_64/arm64, Windows, macOS, Android arm64, iOS arm64 and packs the addon. Its actions are named by their commit; only the job `release`, on a tag, may write, and it runs nothing of the repository.
 

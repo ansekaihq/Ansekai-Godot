@@ -219,11 +219,22 @@ All build a request with the generic `request()`:
 - `google(id_token)` -> `auth.google` with `{"idToken"}`; the token comes from Google on the player's platform.
 - `upgrade_google(id_token)` -> `auth.upgrade` with `{"idToken"}`.
 - `logout()` -> `auth.logout`.
-- `me()` -> `auth.me`.
+- `me()` -> `auth.me`. The SDK keeps the player it gets, `player()` gives that one from then on and `session_changed` stays silent.
 The SDK stores the session in the storage path.
 
+#### `forgot_password(email, language)`, `reset_password(ticket, code, password)`
+A player without the password gets a code by mail. `forgot_password` calls `auth.forgot` with `{"email", "locale"}`, its body is `{"ticket"}`, also for an email nobody has, so nobody learns who plays. `reset_password` calls `auth.reset` with `{"ticket", "code", "password"}`. Neither needs a session and none starts: every session of the player ends and the game calls `login` with the new password.
+
+#### `verify_email(language)`, `change_email(email, password, language)`, `confirm_email(ticket, code, current_code)`
+For the signed in player. `verify_email` calls `auth.verify` with `{"locale"}`, its body is `{"ticket"}`. `change_email` calls `auth.email` with `{"email", "password", "locale"}`, its body is `{"ticket", "currentCode"}`: with `currentCode` true the address the account has now got a code of its own. `confirm_email` calls `auth.confirm` with `{"ticket", "code", "currentCode"}` and finishes either of the two, `current_code` is empty when nothing asked for it. Its body is `{"player"}`, the session goes on and `session_changed` comes with `ANSEKAI_UPGRADED`. After a change of the email every other session of the player ends.
+
+Without a session these three answer `not_signed_in`. Errors to show the player: `wrong_code`, `code_expired` (five wrong codes, a ticket whose time is over or a used one), `invalid_credentials` (the password of `change_email` is wrong), `invalid_password` (the new one has less than 8 characters, it costs no try), `mail_off` (no mail account in the panel), `email_taken`, `already_verified`, `no_email` (a guest), `verify_first` (an account without a password changes its email only once it proved the one it has).
+
+#### `language_of(language)` (anonymous namespace)
+The language a call asks for: the given one, or `OS.get_locale` like `tr_TR` when it is empty. Used by `load_content`, `forgot_password`, `verify_email` and `change_email`.
+
 #### `player()`
-Returns the signed-in player as a Variant (Dictionary) or null. Calls `ansekai_player` twice: first with a null buffer to learn the size, then to fill it (the usual two-call size pattern). Makes the client if needed. Null when not signed in.
+Returns the signed-in player as a Variant (Dictionary) or null. Calls `ansekai_player` twice: first with a null buffer to learn the size, then to fill it (the usual two-call size pattern). Makes the client if needed. Null when not signed in. The Dictionary is what the server sent: `id`, `email` (null for a guest), `guest` and `verified` (true once the player proved the email). A server before 1.21 doesn't send `verified` and a session from that time has none until `me()`. GDScript stops at a missing key, so read it with `player().get("verified", false)`.
 
 #### `request(method, params)`
 Any method of a module, like `data.set` with `{"key":"level","value":3}`. Converts params with `to_json`, copies the strings into the lambda, and calls `ansekai_call` through `begin`. Default params is an empty dictionary.
@@ -283,7 +294,7 @@ Returns `{running, done, total}` for an upload or download request. `running` fa
 Stops a call; it ends with the error "aborted". Does nothing without a client, invalid ref, or id 0.
 
 #### `_bind_methods()`
-Binds all the above. Properties: `url`, `game_key`, `storage_path`, `timeout_ms`, `ca_pem`, `insecure_tls`, `threads`. Name changes for scripts: `register_player` is `register`, `content_text` is `text`, `content_config` is `config`. Defaults: `request` params empty, `find_match` region empty, `load_content` language empty, `text` params empty and fallback empty, `config` fallback null, `join` binary true, `listen_assigned` true, `upload`/`upload_file` options empty, `download` offset and length 0. Signals: `session_changed(reason:int, player, error:String)`, `assigned(room:Dictionary)`, `room_joined(room)`. Constants: `ANSEKAI_SIGNED_IN` (1), `ANSEKAI_SIGNED_OUT` (2), `ANSEKAI_SESSION_ENDED` (3, error says "not_signed_in" or "token_expired"), `ANSEKAI_UPGRADED` (4). Static method `version`.
+Binds all the above. Properties: `url`, `game_key`, `storage_path`, `timeout_ms`, `ca_pem`, `insecure_tls`, `threads`. Name changes for scripts: `register_player` is `register`, `content_text` is `text`, `content_config` is `config`. Defaults: `request` params empty, `find_match` region empty, `load_content`, `forgot_password`, `verify_email` and `change_email` language empty, `confirm_email` current_code empty, `text` params empty and fallback empty, `config` fallback null, `join` binary true, `listen_assigned` true, `upload`/`upload_file` options empty, `download` offset and length 0. Signals: `session_changed(reason:int, player, error:String)`, `assigned(room:Dictionary)`, `room_joined(room)`. Constants: `ANSEKAI_SIGNED_IN` (1), `ANSEKAI_SIGNED_OUT` (2), `ANSEKAI_SESSION_ENDED` (3, error says "not_signed_in" or "token_expired"), `ANSEKAI_UPGRADED` (4). Static method `version`.
 
 #### Private members worth knowing
 `Pending` (owner, request, bytes, content), `client_`, `failed_`, `content_` (dictionary with version, language, texts, config), `pending_` (set), `rooms_`, `subscriptions_` (map by handle).
@@ -433,7 +444,7 @@ Binds static `create`, `push`, `sample`, `clear`. No signals.
 | `insecure_tls` | false | Skips TLS checks |
 | `sdk` option | `"godot"` | Name the server sees |
 | Group | `ansekai_clients` | Used by AnsekaiSync to find the client |
-| Session reasons | 1 signed in, 2 signed out, 3 ended, 4 upgraded | `session_changed` reason |
+| Session reasons | 1 signed in, 2 signed out, 3 ended, 4 upgraded (also a proven or changed email) | `session_changed` reason |
 | Error strings made here | `invalid_key`, `network_error`, `invalid_request`, `room_not_found` | Local failures |
 | Timeline `kept` | 1.0 s default | History kept behind the newest |
 | Float to int rule | whole and under 2^53 | `wire::in` |

@@ -29,7 +29,12 @@ A result is a Dictionary: `ok`, `error` (empty when it worked), `status`, `retry
 | --- | --- |
 | `guest()`, `login(email, password)`, `register(email, password)`, `upgrade(email, password)`, `logout()`, `me()` | Auth, the signal `session_changed(reason, player, error)` tells every change, like a session the server ended |
 | `google(id_token)`, `upgrade_google(id_token)` | Google sign in with the ID token the game got from a Google sign in plugin of its platform. The game needs Google on and the client ID in the panel, `upgrade_google` gives a guest the account and keeps its id |
-| `player()` | The signed in player without asking the server, `null` when nobody is |
+| `forgot_password(email, language = "")` | Mails a code to a player who forgot the password, `body.ticket` goes to `reset_password`. The answer is the same for an email nobody has. The game needs a mail account in the panel, `mail_off` says that it has none |
+| `reset_password(ticket, code, password)` | Sets a new password with the ticket and the code. Every session of the player ends, sign in with the new password after it |
+| `verify_email(language = "")` | Mails a code to the signed in player, `body.ticket` goes to `confirm_email` |
+| `change_email(email, password, language = "")` | Asks to move the account to another email, a wrong password is `invalid_credentials`. With `body.currentCode` true the old address got a code too, `confirm_email` needs both |
+| `confirm_email(ticket, code, current_code = "")` | Finishes either of the two, `verified` of the player is true then. A wrong code is `wrong_code`, after five of them or when its time is over `code_expired` |
+| `player()` | The signed in player without asking the server, `null` when nobody is: `id`, `email` (`null` for a guest), `guest` and `verified`, true once the player proved the email. A server before 1.21 doesn't send `verified` and a session from that time has none until `me()`, `player().get("verified", false)` reads it safely |
 | `request(method, params)` | Any method of a module: `data.get`, `realtime.set`, `plugins.call`, `cache.increment`, `storage.list` and every other one |
 | `subscribe(path)` | An `AnsekaiSubscription`, its signal `changed(path, value, deleted, revision)` gives what is there and every change, `stop()` ends it |
 | `find_match(template, region = "")` | Waits in line, the body is the room matching opened, join it by its `id` |
@@ -45,6 +50,30 @@ A result is a Dictionary: `ok`, `error` (empty when it worked), `status`, `retry
 | `get_content_language()`, `get_content_version()` | What `load_content` got |
 
 A call that got no answer has `status` 0. After `network_error` no server ran it, after `connection_lost` and `timeout` one may have: read what is there before a write like `data.increment` goes again, the plugin never repeats one by itself. The handler of any signal may free the client or change the scene.
+
+## Codes by mail
+
+```gdscript
+var ticket := ""
+
+func _on_forgot_pressed():
+	var asked = await ansekai.forgot_password($Email.text).done
+
+	if asked.ok:
+		ticket = asked.body.ticket
+	elif asked.error == "mail_off":
+		print("this game has no mail account in the panel")
+
+func _on_code_entered(code: String):
+	var reset = await ansekai.reset_password(ticket, code, $Password.text).done
+
+	if reset.ok:
+		await ansekai.login($Email.text, $Password.text).done
+	else:
+		print(reset.error)   # like "wrong_code" or "code_expired"
+```
+
+A code counts for 30 minutes and with the ticket of the call that asked for it, so keep the ticket until the player typed the code. The mail is in Turkish on a Turkish device and in English on every other one, name a language like `"tr"` to change that. `confirm_email` changes the player and keeps the session: `session_changed` comes with `ANSEKAI_UPGRADED`, after a change of the email every other session of the player ends. An email that was proven on another device shows in `player()` after `me()`. An account that only has Google proves its email before it changes it, `verify_first` says so. The calls need a server of Ansekai 1.21.
 
 ## Content
 

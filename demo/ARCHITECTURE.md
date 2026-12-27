@@ -49,7 +49,7 @@ client: on_state (gems, scores, board)  on_message (toast, burst)
 
 Other players' cubes: the sync system instantiates `cube.tscn` copies, because `ansekai/sync/scenes` in `project.godot` lists that scene; `cube.gd` `_process` paints and names them from `main.scores[sync.owner_id]`.
 
-Test flows: `e2e.gd run` goes through guest, content, Player Data, realtime, files, cancel, room; then optional `exported`, `synced`, `held`. `party.gd export` uploads the arena world; `party.gd play` plays and tries to cheat.
+Test flows: `e2e.gd run` goes through guest, codes by mail, content, Player Data, realtime, files, cancel, room; then optional `exported`, `synced`, `held`. `party.gd export` uploads the arena world; `party.gd play` plays and tries to cheat.
 
 ## 3. State and where it lives
 
@@ -89,7 +89,7 @@ The demo code is single threaded GDScript on the Godot main thread. It has no lo
 
 - `test/e2e.gd`: plugin features against a real server (`run`, `exported`, `synced`, `held`, helpers `ball_scene`, `walk`, `until`, `fail`).
 - `test/party.gd`: `export_arena` and `play` of the real demo, including a fake cheat at x = 24.
-- `test/local.gd`: what the plugin decides without a server: which scenes a copy is made from, which home a world goes to, who reads the file of the deploy key, and that a client may end in a handler of its own signal.
+- `test/local.gd`: what the plugin decides without a server: which scenes a copy is made from, which home a world goes to, who reads the file of the deploy key, and that a client may end in a handler of its own signal. A small server in the script answers the calls with a code by mail.
 - Scene `test/hero.tscn` is the test character.
 - The first two are started by `Ansekai/backend/tests/e2e/native.py` with `godot --headless --path demo --script res://test/<name>.gd -- <args>`. Success is `ok` and exit 0.
 - Needs: test content published (tr texts, `shop.gems = 120`), a fresh game for world version 1, template `cubes`, Guest login on.

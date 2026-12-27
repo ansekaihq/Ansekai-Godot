@@ -49,7 +49,7 @@ istemci: on_state (gems, scores, tablo)  on_message (toast, burst)
 
 Diğer oyuncuların küpleri: sync sistemi `cube.tscn` kopyaları üretir, çünkü `project.godot` içindeki `ansekai/sync/scenes` o sahneyi listeler; `cube.gd` `_process` onları `main.scores[sync.owner_id]` ile boyar ve adlandırır.
 
-Test akışları: `e2e.gd run` sırayla guest, content, Player Data, realtime, dosyalar, iptal, room adımlarını yapar; sonra isteğe bağlı `exported`, `synced`, `held`. `party.gd export` arena dünyasını yükler; `party.gd play` oynar ve hile dener.
+Test akışları: `e2e.gd run` sırayla guest, e-postayla gelen kodlar, content, Player Data, realtime, dosyalar, iptal, room adımlarını yapar; sonra isteğe bağlı `exported`, `synced`, `held`. `party.gd export` arena dünyasını yükler; `party.gd play` oynar ve hile dener.
 
 ## 3. Durum ve nerede durur
 
@@ -89,7 +89,7 @@ Demo kodu Godot ana thread'inde çalışan tek thread'li GDScript'tir. Kilit yok
 
 - `test/e2e.gd`: eklenti özellikleri gerçek sunucuya karşı (`run`, `exported`, `synced`, `held`, yardımcılar `ball_scene`, `walk`, `until`, `fail`).
 - `test/party.gd`: gerçek demonun `export_arena` ve `play` adımları, x = 24'te sahte hile dahil.
-- `test/local.gd`: eklentinin sunucusuz karar verdikleri: kopyanın hangi sahnelerden üretildiği, bir world'ün hangi home'a gittiği, deploy key dosyasını kimin okuduğu ve bir client'ın kendi sinyalinin işleyicisinde bitebildiği.
+- `test/local.gd`: eklentinin sunucusuz karar verdikleri: kopyanın hangi sahnelerden üretildiği, bir world'ün hangi home'a gittiği, deploy key dosyasını kimin okuduğu ve bir client'ın kendi sinyalinin işleyicisinde bitebildiği. E-postayla gelen kodların çağrılarına betiğin içindeki küçük bir sunucu cevap verir.
 - `test/hero.tscn` test karakteridir.
 - İlk ikisi `Ansekai/backend/tests/e2e/native.py` ile `godot --headless --path demo --script res://test/<ad>.gd -- <argümanlar>` olarak başlatılır. Başarı `ok` ve çıkış kodu 0'dır.
 - Gerekenler: yayınlanmış test içeriği (tr metinleri, `shop.gems = 120`), world sürümü 1 için temiz bir oyun, `cubes` şablonu, Guest girişi açık.

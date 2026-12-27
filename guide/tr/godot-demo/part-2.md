@@ -65,6 +65,7 @@ Autoload'u, **Project › Tools › Ansekai: Export Scene...** menüsünü ve sa
 - `addresses`: iyi ve kötü home'larla `_goes_to`.
 - `keys`: bir key kendi projesi için geri gelir, dosyayı ve klasörü yalnızca kullanıcısı açar.
 - `closing`: altı cevap bekler ve ilkinin işleyicisi client'ı serbest bırakır ya da ağaçtan çıkarır: diğerleri atılır ve başka bir şey olmaz.
+- `codes`: betiğin içindeki küçük bir HTTP sunucusu olan `Server` sınıfı, e-postayla gelen kodların beş çağrısına cevap verir. Her birinin ne gönderdiğini, cihazın dilini, yanlış bir kodun oyuncuyu ve oturumu değiştirmediğini, doğrulanan bir e-postanın `player()` değerini değiştirip bir kez `ANSEKAI_UPGRADED` olarak geldiğini, `me()`'nin sunucunun bildiği oyuncuyu sakladığını ve cevap beklerken bir client'ın bitebildiğini denetler. İlk oyuncuda, 1.21 öncesi bir sunucudaki gibi, `verified` yoktur.
 
 ## Isıran şeyler
 

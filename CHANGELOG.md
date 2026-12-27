@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.0
+
+- On Ansekai-Native 1.5.0.
+- Added: `forgot_password` and `reset_password`, `verify_email`, `change_email` and `confirm_email`. The codes come from the mail account a game connects in the panel, in the language of the device unless the game names one. The player has `verified` once the email is proven, `session_changed` tells it with `ANSEKAI_UPGRADED`. Needs a server of 1.21.
+- Changed: `me()` keeps the player it gets on the device, so an email that was proven on another device shows in `player()` too.
+- Tests: `demo/test/local.gd` checks what these calls send with a small server of its own.
+
 ## 1.5.1
 
 - On Ansekai-Native 1.4.2.
